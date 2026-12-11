@@ -1,38 +1,76 @@
 # VAALFORGED: Drop
 
-A drop mod for [LocalExile](https://github.com/LocalExile/LocalExile) by Vaalytics, with a client half built on
-[LECE (LocalExile-ClientExtender)](https://github.com/LocalExile/LocalExile-ClientExtender). It follows the rules of
-[LocalExile-Mods](https://github.com/LocalExile/LocalExile-Mods/blob/main/AGENTS.md).
+**A loot rework for [LocalExile](https://github.com/LocalExile/LocalExile): its own currency, scarab, unique, map and
+quality drops, all of which you can tune yourself.**
 
-**Vaalforged Drop** sets which currency, maps, scarabs, uniques, item rarity and quality drop, and how often. The
-chances can be changed in the game, in a tab of [All The Commands](https://github.com/epitqvistor/AllTheCommands).
+> [!CAUTION]
+> ## 🚧 WORK IN PROGRESS 🚧
+> **This is an early version, released to gather feedback. It is not finished.**
+>
+> - Drop chances are **not final** and will change between versions.
+> - Expect bugs and things that feel too common or too rare.
+>
+> **Your opinion matters!** Too much loot? Too little? Something broken?
+> **[➡️ Tell me in an issue](https://github.com/epitqvistor/VAALFORGED-Drop/issues/new)**
 
-## Requirements
+## Works on its own
 
-| Needed | Version | Why |
-|---|---|---|
-| [LocalExile](https://github.com/LocalExile/LocalExile) | 0.7.3-beta | the game server the mod runs in |
-| [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) | 1.5.0 or later | optional: runs the in-game tab |
-| [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later | optional: the window the tab lives in |
+Install Vaalforged Drop and play. **It needs no other mods**: the Vaalforged loot is on from the start, with nothing to
+set up.
 
-Without LECE or All The Commands the drops work all the same; there is just no tab.
+## Want full control? Add All The Commands
+
+With **[All The Commands](https://github.com/epitqvistor/AllTheCommands)** installed as well, its window (**F8**) gets
+a **Vaalforged Drop** tab where you can customize the drops yourself:
+
+- **Free mode**: change any chance the mod has, right in the game. **Vaalforged loot** switches back to the mod's
+  own values and keeps yours for later.
+- **14 categories**, from currency, scarabs and maps to uniques, quality and overall quantity.
+- **Sort** every list by chance, and **Reset** everything to the defaults.
+
+| | Vaalforged Drop alone | + All The Commands |
+|---|:---:|:---:|
+| Vaalforged loot | ✅ | ✅ |
+| In-game tab with every drop chance | ❌ | ✅ |
+| Customize the drops while playing | ❌ | ✅ |
+
+## What it changes
+
+| | |
+|---|---|
+| **Currency** | Its own rarity for every orb, from semi-common Ancient Orbs to very rare Divine Orbs. |
+| **Less clutter** | Only one in five drops of the commonest orbs and scrolls stays, some of them as stacks of up to 20. |
+| **Scarabs** | Five tiers, from Common (65%) to Extreme (0.1%), for scarabs that monsters drop in maps. |
+| **Uniques** | Picked by tier, with a chance of their own for 34 of the rarest. |
+| **Equipment** | How often monsters drop magic, rare and unique items, and quality of up to 30%. |
+| **Maps** | How often maps drop, which tier they are, and Nightmare maps. |
+| **Bosses and leagues** | Boss currency, Beyond's tainted currency, Maven's Chisels, Astrolabes, Embers and Ichors. |
+
+The exact numbers are in the [mod's own README](mods/vaalforged-drop/README.md).
 
 ## Install with Waypoint
 
-In Waypoint's **Browse** panel, add this repository by its URL and install **Vaalforged Drop**:
+1. In Waypoint's **Browse** panel, add this repository by its URL and install **Vaalforged Drop**:
 
-```
-https://github.com/epitqvistor/VAALFORGED-Drop
-```
+   ```
+   https://github.com/epitqvistor/VAALFORGED-Drop
+   ```
 
-Then **restart the server and the game**: the scarab tiers are added to the server's world database when it starts.
+2. *Optional, for the tab:* add `https://github.com/epitqvistor/AllTheCommands` the same way, install
+   **All The Commands**, and turn on **Settings → Enable LECE client extender**.
+3. **Restart the server and the game.** The scarab tiers are set up when the server starts.
 
-## Mods
+## Requirements
 
-| Mod | Description |
-|---|---|
-| [Vaalforged Drop](mods/vaalforged-drop) (`vaalforged-drop`) | Currency, map, boss, scarab, unique, item rarity and quality drop chances, with an optional in-game tab. |
+| | Version | |
+|---|---|---|
+| [LocalExile](https://github.com/LocalExile/LocalExile) | 0.7.3-beta | required |
+| [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later | optional, for the tab |
+| [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) | 1.5.0 or later | optional, for the tab |
+
+Saving changes in the tab needs the `/item` chat command on that server.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [MIT](LICENSE).
+Feedback and ideas go in the [issues](https://github.com/epitqvistor/VAALFORGED-Drop/issues); for code see
+[CONTRIBUTING.md](CONTRIBUTING.md). Made by Vaalytics, licensed under [MIT](LICENSE).
