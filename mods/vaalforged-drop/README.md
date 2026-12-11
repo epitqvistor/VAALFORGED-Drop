@@ -1,0 +1,66 @@
+# Vaalforged Drop
+
+Sets which currency, equipment rarity, uniques and quality drop and how often, from editable percentages.
+
+Author: Vaalytics · Works with LocalExile 0.7.3-beta · The client extension is needed for the in-game tab only
+
+## What it does
+
+The server still decides *whether* something drops. The shares decide *what* it is:
+
+| Setting | Applies to |
+|---|---|
+| `currency` | Orbs from monsters, chests and strongboxes. Scrolls and the amount of currency stay as they are; area level limits still apply. Includes Scrying Orb (area level 78+), Divine Vessel, Reflecting Mist, Crystallised Rancour and Broken Mirror of Kalandra (68+), Stacked Deck and Hinekora's Lock; the server's own sources of those remain. |
+| `common` | Keeps the commonest orbs (those with a chance of 2.5% or more) and scrolls from covering the ground: 20% of their drops from monsters and chests stay, a quarter of those as 2 to 5, a tenth as 6 to 10 and a twentieth as 11 to 20. Strongboxes keep all. |
+| `tainted` | Tainted currency (Beyond). Volatile Vaal Orbs are left alone. |
+| `chisels` | Maven's Chisels. |
+| `astrolabes` | The seven listed Astrolabes. |
+| `embers`, `ichors` | What The Black Star and The Infinite Hunger drop. |
+| `maps` | Inside maps: the chance of a map per kill (normal 0.2%, magic 0.6%, rare 1.4%, unique 4%, map boss 16%, scaled by the area's item quantity), and the chance a tier 16 map drops as a Nightmare map (0.4/1.6/3.6/6.4% at 1 to 4 Voidstones, halved for each one the area already dropped). Tiers come from a fixed table per map tier. Chests and strongboxes keep 50% of their maps, Cartographer's Strongboxes all. Campaign maps and unique maps stay as they are. |
+| `quantity` | How much monsters drop (1 is normal, up to 10): all items, rarity, gold, maps, scarabs, cards, and how currency, equipment, gems and flasks weigh against each other. |
+| `rarities` | Chance that equipment a monster drops is unique, rare or magic, by the monster's rarity, before increased item rarity. Containers keep their own. Nothing guaranteed, made by another mod or from a boss's own table changes. |
+| `uniques` | Which unique it is when one that drops anywhere drops, from monsters, chests and strongboxes: a whole tier, or a T0 or T1 unique by name. The tiers are the server's own. T0 or T1 uniques not listed count as Tier 2; a tier with nothing for the area level gives way to the next more common one. |
+| `quality` | Quality of dropped weapons, armour and flasks (not jewellery, jewels, quivers, gems or maps). "Quality monster" chances are for rare monsters whose items have 1 to 30% quality; the game data gives none of them that, so *Rare monster is a quality monster* sets how many are (0 by default). |
+| `scarabs` | Which tier it is when a monster drops a scarab in a map: Common 65%, Uncommon 25%, Rare 8.5%, Mythic 1.4%, Extreme 0.1%. Several scarabs of one kill share the tier. Within a tier the server's own weights, drop levels and Atlas stats decide. Strongboxes, league mechanics, vendors and map stats that add scarabs keep their own pick, and scarabs of other mods their chance. |
+| `bosses` | Chance in percent per kill, replacing the server's own chance for that boss. |
+
+Not changed: anything else, including quality currency strongboxes, Ritual, Legion and other league reward
+windows, and Orbs of Dominance from bosses other than the Maven. Orb of Conflict drops only from The Black Star
+and The Infinite Hunger.
+
+## Modes
+
+With `freeMode` off (the default) the mod uses its own values, whatever else is set. With it on, yours count. The mode is
+the server's, so it is the same for every player.
+
+## In-game tab
+
+With All The Commands 1.3.0 or later installed, its window (F8) gets a **Vaalforged Drop** tab. **Vaalforged loot** plays with the mod's own values and locks them; **Free mode** lets you edit
+everything, and keeps your values when you switch back. In free mode: pick a chance, change it
+with the buttons (or copy a percentage and press Paste number), then Save changes. Click a column header to sort the list. Reset (two clicks) puts everything
+back to the default loot. "Really" is the chance inside its
+group. The changes are the same ones Waypoint shows, and apply without a restart. Saving needs the `/item` chat command.
+
+Without All The Commands there is no tab; everything else works.
+
+## Chat commands
+
+| Command | What it does |
+|---|---|
+| `/vaalforgeddrop` | Shows what is loaded and the five rarest currencies. |
+
+## Settings
+
+Edit them in Waypoint (Mods panel) or in `data/mods/vaalforged-drop.json`; the mod reloads when they change.
+
+## Scarab tiers
+
+The mod adds the table `vaalforged_scarab_tiers` to the server's world.db **at the next server start** after it is installed:
+one row per scarab that drops, with its tier (`common`, `uncommon`, `rare`, `mythic`, `extreme`). Edit the rows and use
+`/reload` to move a scarab. If a scarab that drops has no tier, or one that does not drop is listed, the log
+says which and scarabs drop as without the mod. Each scarab the roll gives is in the log with its tier.
+
+## Compatibility
+
+All leagues. Saves nothing but its settings. `/mod_disable vaalforged-drop` returns the stock drops. With Loot Weights both mods'
+factors multiply.

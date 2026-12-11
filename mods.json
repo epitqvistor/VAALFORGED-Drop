@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "mods": [
+    {"id": "vaalforged-drop", "name": "Vaalforged Drop", "description": "Sets which currency drops and how often: global currency shares, Beyond, Maven, Eldritch, Astrolabe and boss currency chances, and how many maps drop, from settings.json.", "author": "Vaalytics", "version": "0.10.0", "compatibleClientVersions": ["0.7.3-beta"], "kind": "feature", "type": "project", "path": "mods/vaalforged-drop", "depends": ["Game"], "leagues": "all", "settings": true}
+  ]
+}

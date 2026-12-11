@@ -1,0 +1,509 @@
+{
+  "version": 1,
+  "settings": {
+    "freeMode": {
+      "type": "bool",
+      "default": false,
+      "label": "Free mode",
+      "description": "Off: the loot Vaalforged Drop comes with. On: the values below count."
+    },
+    "maps": {
+      "type": "group",
+      "label": "Maps",
+      "description": "Chance of a map per kill inside maps, before the area's item quantity. Nightmare chances apply to each tier 16 map that drops and halve for every Nightmare map the area already dropped.",
+      "settings": {
+        "normal": {
+          "type": "number",
+          "default": 0.002,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Normal monster"
+        },
+        "magic": {
+          "type": "number",
+          "default": 0.006,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Magic monster"
+        },
+        "rare": {
+          "type": "number",
+          "default": 0.014,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Rare monster"
+        },
+        "unique": {
+          "type": "number",
+          "default": 0.04,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Unique monster"
+        },
+        "boss": {
+          "type": "number",
+          "default": 0.16,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Map boss"
+        },
+        "chests": {
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Maps kept from chests and strongboxes"
+        },
+        "nightmare1": {
+          "type": "number",
+          "default": 0.004,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Nightmare map with 1 Voidstone"
+        },
+        "nightmare2": {
+          "type": "number",
+          "default": 0.016,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Nightmare map with 2 Voidstones"
+        },
+        "nightmare3": {
+          "type": "number",
+          "default": 0.036,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Nightmare map with 3 Voidstones"
+        },
+        "nightmare4": {
+          "type": "number",
+          "default": 0.064,
+          "min": 0,
+          "max": 1,
+          "format": "percent",
+          "label": "Nightmare map with 4 Voidstones"
+        }
+      }
+    },
+    "currency": {
+      "type": "map",
+      "label": "Global currency",
+      "description": "What a dropped currency item is, against the others listed. Scrolls and how much currency drops stay as they are.",
+      "default": {
+        "Mirror of Kalandra": 3.3e-05,
+        "Fracturing Orb": 0.00033,
+        "Ancient Orb": 0.659782,
+        "Divine Orb": 0.016495,
+        "Exalted Orb": 0.052783,
+        "Regal Orb": 0.197935,
+        "Orb of Annulment": 0.197935,
+        "Blessed Orb": 0.263913,
+        "Gemcutter's Prism": 0.263913,
+        "Glassblower's Bauble": 0.653185,
+        "Vaal Orb": 0.659782,
+        "Orb of Regret": 0.659782,
+        "Orb of Scouring": 1.319565,
+        "Orb of Binding": 1.319565,
+        "Chaos Orb": 1.583478,
+        "Orb of Alchemy": 2.63913,
+        "Cartographer's Chisel": 2.63913,
+        "Orb of Fusing": 3.298912,
+        "Jeweller's Orb": 5.27826,
+        "Chromatic Orb": 5.27826,
+        "Orb of Alteration": 5.27826,
+        "Orb of Chance": 5.27826,
+        "Orb of Unmaking": 0.659782,
+        "Instilling Orb": 0.989674,
+        "Enkindling Orb": 0.989674,
+        "Orb of Augmentation": 9.896737,
+        "Blacksmith's Whetstone": 10.632395,
+        "Armourer's Scrap": 19.958421,
+        "Orb of Transmutation": 19.961719,
+        "Scrying Orb": 0.04,
+        "Divine Vessel": 0.15,
+        "Stacked Deck": 0.3,
+        "Hinekora's Lock": 0.001,
+        "Reflecting Mist": 0.02,
+        "Crystallised Rancour": 0.05,
+        "Broken Mirror of Kalandra": 0.02
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "common": {
+      "type": "map",
+      "label": "Common currency",
+      "description": "Keeps the commonest orbs and scrolls from covering the ground: how many of their drops stay, and the chance in percent that one that stays is a stack; the rest are single.",
+      "default": {
+        "Drops that stay": 20,
+        "Common from a chance of": 2.5,
+        "Stack of 2-5": 25,
+        "Stack of 6-10": 10,
+        "Stack of 11-20": 5
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "tainted": {
+      "type": "map",
+      "label": "Tainted currency (Beyond)",
+      "description": "What a dropped Tainted currency item is.",
+      "source": "item",
+      "default": {
+        "Tainted Chromatic Orb": 20.0,
+        "Tainted Orb of Fusing": 15.0,
+        "Tainted Jeweller's Orb": 15.0,
+        "Tainted Chaos Orb": 15.0,
+        "Tainted Exalted Orb": 10.0,
+        "Tainted Mythic Orb": 5.0,
+        "Tainted Armourer's Scrap": 10.0,
+        "Tainted Blacksmith's Whetstone": 5.0,
+        "Tainted Divine Teardrop": 5.0
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "chisels": {
+      "type": "map",
+      "label": "Maven's Chisels",
+      "description": "Which Maven's Chisel drops.",
+      "source": "item",
+      "default": {
+        "Maven's Chisel of Procurement": 6.0,
+        "Maven's Chisel of Proliferation": 6.0,
+        "Maven's Chisel of Divination": 6.0,
+        "Maven's Chisel of Scarabs": 5.0,
+        "Maven's Chisel of Avarice": 5.0
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "astrolabes": {
+      "type": "map",
+      "label": "Astrolabes",
+      "description": "Which of these Astrolabes drops.",
+      "source": "item",
+      "default": {
+        "Lightless Astrolabe": 10.0,
+        "Grasping Astrolabe": 10.0,
+        "Nameless Astrolabe": 10.0,
+        "Fungal Astrolabe": 10.0,
+        "Chaotic Astrolabe": 10.0,
+        "Timeless Astrolabe": 5.0,
+        "Runic Astrolabe": 5.0
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "embers": {
+      "type": "map",
+      "label": "Eldritch Embers",
+      "description": "Which Ember The Black Star drops.",
+      "source": "item",
+      "default": {
+        "Lesser Eldritch Ember": 30.0,
+        "Greater Eldritch Ember": 20.0,
+        "Grand Eldritch Ember": 12.0
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "ichors": {
+      "type": "map",
+      "label": "Eldritch Ichors",
+      "description": "Which Ichor The Infinite Hunger drops.",
+      "source": "item",
+      "default": {
+        "Lesser Eldritch Ichor": 15.0,
+        "Greater Eldritch Ichor": 10.0,
+        "Grand Eldritch Ichor": 6.0
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "bosses": {
+      "type": "map",
+      "label": "Boss currency",
+      "description": "Chance in percent that the boss drops it, per kill.",
+      "source": "item",
+      "default": {
+        "Veiled Exalted Orb": 0.5,
+        "Veiled Chaos Orb": 2.0,
+        "Shaper's Exalted Orb": 10.0,
+        "Elder's Exalted Orb": 10.0,
+        "Crusader's Exalted Orb": 10.0,
+        "Redeemer's Exalted Orb": 10.0,
+        "Hunter's Exalted Orb": 10.0,
+        "Warlord's Exalted Orb": 10.0,
+        "Awakener's Orb": 8.0,
+        "Orb of Dominance": 8.0,
+        "Refracting Fog": 1.0,
+        "Exceptional Eldritch Ember": 3.0,
+        "Exceptional Eldritch Ichor": 1.5,
+        "Orb of Conflict": 1.5,
+        "Eldritch Chaos Orb": 0.5,
+        "Eldritch Exalted Orb": 0.25,
+        "Eldritch Orb of Annulment": 0.25,
+        "Orb of Remembrance": 35.0,
+        "Orb of Unravelling": 25.0,
+        "Orb of Intention": 20.0
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "rarities": {
+      "type": "map",
+      "label": "Item rarity",
+      "description": "Chance in percent that equipment a monster drops is unique, rare or magic, at no increased item rarity; the rest is normal.",
+      "default": {
+        "Normal monster: unique": 0.5,
+        "Normal monster: rare": 10.5,
+        "Normal monster: magic": 27,
+        "Magic monster: unique": 0.5,
+        "Magic monster: rare": 10.5,
+        "Magic monster: magic": 32,
+        "Rare monster: unique": 0.8,
+        "Rare monster: rare": 22,
+        "Rare monster: magic": 42,
+        "Unique monster: unique": 2.5,
+        "Unique monster: rare": 45,
+        "Unique monster: magic": 35
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "uniques": {
+      "type": "map",
+      "label": "Uniques",
+      "description": "Which unique it is when one that drops anywhere drops: a whole tier, or one of the rarest by name.",
+      "default": {
+        "Tier 5": 55.89,
+        "Tier 4": 35,
+        "Tier 3": 8,
+        "Tier 2": 1,
+        "Abberath's Hooves": 0.00588235,
+        "Arakaali's Fang": 0.00588235,
+        "Dialla's Malefaction": 0.00588235,
+        "Eclipse Solaris": 0.00588235,
+        "Garukhan's Flight": 0.00588235,
+        "Gruthkul's Pelt": 0.00588235,
+        "Kitava's Feast": 0.00588235,
+        "Light of Lunaris": 0.00588235,
+        "Martyr of Innocence": 0.00588235,
+        "Ralakesh's Impatience": 0.00588235,
+        "Ryslatha's Coil": 0.00588235,
+        "Shade of Solaris": 0.00588235,
+        "Sin's Rebirth": 0.00588235,
+        "The Brine Crown": 0.00588235,
+        "Tidebreaker": 0.00588235,
+        "Tukohama's Fortress": 0.00588235,
+        "Zerphi's Last Breath": 0.00588235,
+        "Mageblood": 0.00055556,
+        "Headhunter": 0.00055556,
+        "Kalandra's Touch": 0.00055556,
+        "Defiance of Destiny": 0.00055556,
+        "The Squire": 0.00055556,
+        "Bino's Kitchen Knife": 0.00055556,
+        "Bloodseeker": 0.00055556,
+        "Divinarius": 0.00055556,
+        "Ephemeral Edge": 0.00055556,
+        "Essentia Sanguis": 0.00055556,
+        "Jiquani's Potential": 0.00055556,
+        "Lioneye's Glare": 0.00055556,
+        "Marohi Erqi": 0.00055556,
+        "Rakiata's Dance": 0.00055556,
+        "Soul Taker": 0.00055556,
+        "Varunastra": 0.00055556,
+        "Voltaxic Rift": 0.00055556
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "quality": {
+      "type": "map",
+      "label": "Quality",
+      "description": "Chance in percent of quality on dropped weapons, armour and flasks; the rest has none.",
+      "default": {
+        "Quality 1-10": 3.5,
+        "Quality 11-20": 1.4,
+        "Quality 21": 0.03,
+        "Quality 22": 0.025,
+        "Quality 23": 0.015,
+        "Quality 24": 0.01,
+        "Quality 25": 0.007,
+        "Quality 26": 0.005,
+        "Quality 27": 0.003,
+        "Quality 28": 0.0025,
+        "Quality 29": 0.0015,
+        "Quality 30": 0.001,
+        "Rare monster is a quality monster": 0,
+        "Quality monster: 1-10": 45,
+        "Quality monster: 11-20": 45,
+        "Quality monster: 21-24": 7,
+        "Quality monster: 25-27": 2,
+        "Quality monster: 28-29": 0.8,
+        "Quality monster: 30": 0.2
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "scarabs": {
+      "type": "map",
+      "label": "Scarabs",
+      "description": "How rare each scarab tier is when a monster drops a scarab. Which scarabs are in a tier is in world.db, vaalforged_scarab_tiers.",
+      "default": {
+        "Common": 65,
+        "Uncommon": 25,
+        "Rare": 8.5,
+        "Mythic": 1.4,
+        "Extreme": 0.1
+      },
+      "maxItems": 60,
+      "value": {
+        "type": "number",
+        "min": 0,
+        "max": 100
+      }
+    },
+    "quantity": {
+      "type": "group",
+      "label": "Quantity",
+      "description": "How much monsters drop: 100% is normal. The shares weigh one kind of item against the others.",
+      "settings": {
+        "items": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "All items"
+        },
+        "rarity": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Item rarity"
+        },
+        "gold": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Gold"
+        },
+        "maps": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Maps"
+        },
+        "scarabs": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Scarabs"
+        },
+        "cards": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Divination cards"
+        },
+        "currency": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Currency share"
+        },
+        "equipment": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Equipment share"
+        },
+        "gems": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Gem share"
+        },
+        "flasks": {
+          "type": "number",
+          "default": 1,
+          "min": 0,
+          "max": 10,
+          "format": "percent",
+          "label": "Flask share"
+        }
+      }
+    }
+  }
+}

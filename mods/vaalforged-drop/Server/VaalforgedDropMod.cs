@@ -1,0 +1,617 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using GameServer.Core.Protocol.Instance;
+using GameServer.Modding;
+using Vaalytics.Mods.VaalforgedDrop;
+
+/// <summary>
+/// Vaalforged Drop: the server decides whether something drops, the shares in settings.json decide what. A boss's
+/// currency drops with its own chance per kill.
+/// </summary>
+public sealed class VaalforgedDropMod : IMod
+{
+    sealed record MapChoices(double Normal, double Magic, double Rare, double Unique, double Boss, double Chests,
+        double Nightmare1, double Nightmare2, double Nightmare3, double Nightmare4);
+    sealed record Amounts(double Items, double Rarity, double Gold, double Maps, double Scarabs, double Cards,
+        double Currency, double Equipment, double Gems, double Flasks);
+    sealed record Choices(bool FreeMode, MapChoices Maps, Amounts Quantity, Dictionary<string, double> Currency,
+        Dictionary<string, double> Common, Dictionary<string, double> Tainted,
+        Dictionary<string, double> Chisels, Dictionary<string, double> Astrolabes, Dictionary<string, double> Embers,
+        Dictionary<string, double> Ichors, Dictionary<string, double> Bosses, Dictionary<string, double> Rarities,
+        Dictionary<string, double> Uniques, Dictionary<string, double> Quality,
+        Dictionary<string, double> Scarabs);
+
+    /// <summary>A group of items, one of which takes the place of whichever of them the server rolled.</summary>
+    sealed record Split(IReadOnlyList<(ItemCatalog.BaseType Value, double Weight)> Entries)
+    {
+        public HashSet<uint> Hashes { get; } = [.. Entries.Select(e => e.Value.Hash)];
+
+        public Item Reroll(Item item, int level, Random rng)
+        {
+            var pick = DropMath.Pick(Entries, t => MinLevel(t) <= level, rng);
+            return pick is null || pick.Hash == item.TypeHash ? item : ItemCatalog.Create(pick) with
+            {
+                StackSize = (ushort)Math.Clamp((int)item.StackSize, 1, Math.Max(1, (int)pick.MaxStack)),
+                ItemLevel = item.ItemLevel,
+                Corrupted = item.Corrupted,
+            };
+        }
+    }
+
+    sealed record BossRule(ItemCatalog.BaseType Type, double Chance, HashSet<string> Bosses, bool Exclusive);
+    sealed record Factors(DropDataProvider.Snapshot Data, ConcurrentDictionary<int, Dictionary<string, double>> ByLevel);
+
+    /// <summary>The weight the added currency is registered with: too small to show anywhere the kill's factors do not apply.</summary>
+    const double AddedWeight = 1e-6;
+
+    IModContext _mod = null!;
+    Choices _choices = null!;
+    Split _currency = new([]), _embers = new([]), _ichors = new([]);
+    readonly Dictionary<uint, Split> _ground = [];
+    readonly List<BossRule> _bosses = [];
+    HashSet<uint> _chestCurrency = [];
+    uint _vaalOrb, _scryingOrb;
+    /// <summary>Turns the server's own map roll of a kill off in a way that can be undone: whatever other mods multiply
+    /// DropRoll.MapRelated by is still there once divided out.</summary>
+    const double MapsOff = 1e-9;
+    const string NightmareMap = "Metadata/Items/Maps/MapKeyNightmareBoss";
+
+    Amounts _quantity = null!;
+    MapChoices _maps = null!;
+    double[] _nightmare = [];
+    ItemCatalog.BaseType? _nightmareType;
+    readonly HashSet<uint> _mapHashes = [];
+    Factors? _factors;
+
+    public void Load(IModContext mod)
+    {
+        _mod = mod;
+        _choices = mod.Settings<Choices>();
+        // The mod's own loot is what settings.json declares; the player's chances count in free mode only.
+        var choices = _choices.FreeMode ? _choices : Defaults().Deserialize<Choices>(Json)!;
+        _quantity = choices.Quantity;
+        _maps = choices.Maps;
+        _nightmare = [_maps.Nightmare1, _maps.Nightmare2, _maps.Nightmare3, _maps.Nightmare4];
+        _nightmareType = Find(NightmareMap);
+        var atlas = new AtlasCatalog(Program.Items);
+        for (int tier = 1; tier <= 16; tier++)
+            if (atlas.KeyOfTier(tier) is uint hash) _mapHashes.Add(hash);
+        _currency = Resolve(choices.Currency);
+        _embers = Resolve(choices.Embers);
+        _ichors = Resolve(choices.Ichors);
+        LoadItems(choices);
+        LoadCommon(choices.Common);
+        _scarabShares = choices.Scarabs;
+        foreach (var split in new[] { Resolve(choices.Tainted), Resolve(choices.Chisels), Resolve(choices.Astrolabes) })
+            foreach (uint hash in split.Hashes) _ground[hash] = split;
+        foreach (var (item, bosses, exclusive) in DropSources.Bosses)
+            if (choices.Bosses.TryGetValue(item, out double percent) && Find(item) is { } type)
+                _bosses.Add(new(type, Math.Clamp(percent, 0, 100) / 100, new(bosses, StringComparer.Ordinal), exclusive));
+        foreach (string name in choices.Bosses.Keys.Except(DropSources.Bosses.Select(b => b.Item)))
+            mod.Log($"'{name}' is not one of the boss currencies: ignored.");
+        _vaalOrb = Find("Vaal Orb")?.Hash ?? 0;
+        _scryingOrb = Find(DropSources.ScryingOrb)?.Hash ?? 0;
+        // What a container's rolled currency may be; its own Stacked Decks and the like stay.
+        _chestCurrency = [.. _currency.Entries.Select(e => e.Value)
+            .Where(t => t.Id != DropSources.StackedDeck && !DropSources.AddedCurrency.ContainsKey(t.Id)).Select(t => t.Hash)];
+        foreach (var (type, _) in _currency.Entries)
+            if (DropSources.AddedCurrency.TryGetValue(type.Id, out int level))
+                DropDataProvider.Default.RegisterOverlay(mod.Manifest.Id,
+                    new DropPoolEntry(DropPoolCategory.Currency, type.Id, AddedWeight) { MinAreaLevel = level });
+
+        string id = mod.Manifest.Id;
+        GameEvents.Drops.Add(id, OnKill);
+        GameEvents.ChestDrops.Add(id, OnChest);
+        GameEvents.GroundItemPreparing.Add(id, OnGround);
+        var bridge = new DropBridge(TabState, TabSave, TabMode);
+        GameEvents.Packet(InstanceRulesets.ActionId).Add(id, bridge.HandleAsync);
+        GameEvents.Command(id, "vaalforgeddrop", "/vaalforgeddrop (the currency shares Vaalforged Drop uses)", async (player, _) =>
+        {
+            double total = _currency.Entries.Sum(e => e.Weight);
+            var rarest = _currency.Entries.Where(e => e.Weight > 0).OrderBy(e => e.Weight).Take(5)
+                .Select(e => $"{e.Value.Name} {e.Weight / total:P4}");
+            await Program.PlayerOf(player).Tell($"Vaalforged Drop {mod.Manifest.Version}: {_currency.Entries.Count} currencies, "
+                + $"{_ground.Count} league items, {_bosses.Count} boss currencies, {(_choices.FreeMode ? "free mode" : "Vaalforged loot")}. Rarest: {string.Join(", ", rarest)}.");
+        });
+        mod.Log($"{_currency.Entries.Count} currencies, {_ground.Count} league items, {_bosses.Count} boss currencies.");
+    }
+
+    ItemCatalog.BaseType? Find(string name)
+    {
+        // Two items are called Divine Vessel; the server drops this one.
+        if (name == "Divine Vessel") name = PantheonCatalog.CurrencyDivineVesselId;
+        if (Program.Items.Find(name) is { Supported: true } type) return type;
+        _mod.Log($"'{name}' is not an item the server knows: ignored.");
+        return null;
+    }
+
+    static int MinLevel(ItemCatalog.BaseType type) =>
+        Math.Max(type.DropLevel, DropSources.AddedCurrency.GetValueOrDefault(type.Id));
+
+    Split Resolve(Dictionary<string, double> shares) =>
+        new([.. shares.Select(s => (Value: Find(s.Key), Weight: s.Value)).Where(s => s.Value is not null).Select(s => (s.Value!, s.Weight))]);
+
+    // ---- the All The Commands tab ----
+
+    readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    readonly Lock _saving = new();
+
+    JsonObject Defaults() =>
+        DropSettings.Defaults(JsonNode.Parse(File.ReadAllText(Path.Combine(_mod.Folder, "settings.json")))!.AsObject());
+
+    JsonObject Values() => JsonSerializer.SerializeToNode(_choices, Json)!.AsObject();
+
+    /// <summary>Why the player may not change the chances: it takes /item, as All The Commands' own GM actions do.</summary>
+    static string? Refusal(Player player) => Program.Commands(player).Usages.Any(c => c.Name.Equals("item", StringComparison.OrdinalIgnoreCase))
+        ? null : "Changing drops needs the /item chat command, which you cannot use on this server.";
+
+    DropState TabState(Player player, DropStateRequest request)
+    {
+        try
+        {
+            string? refusal = Refusal(player);
+            var (choices, defaults) = (_choices, Defaults());
+            return new(request.Id, true, refusal is null, refusal ?? "",
+                DropSettings.Entries(choices.FreeMode ? Values() : defaults, defaults), choices.FreeMode);
+        }
+        catch (Exception ex)
+        {
+            _mod.Log($"the tab could not be filled: {ex.Message}");
+            return new(request.Id, false, false, "The server could not read the drop chances; see its log.", []);
+        }
+    }
+
+    DropState TabMode(Player player, DropModeRequest request)
+    {
+        try
+        {
+            if (Refusal(player) is { } refusal) return new(request.Id, false, false, refusal, []);
+            lock (_saving)
+                if (_choices.FreeMode != request.FreeMode)
+                {
+                    var saved = _choices with { FreeMode = request.FreeMode };
+                    _mod.SaveSettings(saved); // reloads the mod a moment later
+                    _choices = saved;
+                }
+        }
+        catch (Exception ex)
+        {
+            _mod.Log($"changing the mode failed: {ex.Message}");
+            return new(request.Id, false, false, "The server could not change the mode; see its log.", []);
+        }
+        return TabState(player, new(request.Id));
+    }
+
+    DropSaveResult TabSave(Player player, DropSaveRequest request)
+    {
+        try
+        {
+            if (Refusal(player) is { } refusal) return new(request.Id, false, refusal);
+            lock (_saving)
+            {
+                if (!_choices.FreeMode) return new(request.Id, false, "Turn free mode on first; nothing was saved.");
+                var values = Values();
+                if (DropSettings.Apply(values, request.Changes) is { } wrong) return new(request.Id, false, wrong);
+                var saved = values.Deserialize<Choices>(Json)!;
+                _mod.SaveSettings(saved); // reloads the mod a moment later
+                _choices = saved;
+            }
+            return new(request.Id, true, $"Saved {request.Changes.Length} change{(request.Changes.Length == 1 ? "" : "s")}.");
+        }
+        catch (Exception ex)
+        {
+            _mod.Log($"saving from the tab failed: {ex.Message}");
+            return new(request.Id, false, "The server could not save the changes; see its log.");
+        }
+    }
+
+    // ---- kills ----
+
+    void OnKill(DropRoll roll)
+    {
+        var weights = roll.Weights;
+        roll.Quantity *= _quantity.Items;
+        roll.Rarity *= _quantity.Rarity;
+        roll.Gold *= _quantity.Gold;
+        roll.MapRelated *= _quantity.Maps;
+        weights.Scarabs *= _quantity.Scarabs;
+        weights.Cards *= _quantity.Cards;
+        weights.Currency *= _quantity.Currency;
+        weights.Equipment *= _quantity.Equipment;
+        weights.Gems *= _quantity.Gems;
+        weights.Flasks *= _quantity.Flasks;
+        foreach (var (item, factor) in CurrencyFactors(roll.Monster.Level)) weights.Items[item] = weights.Item(item) * factor;
+        // In a map the mod rolls the kill's map itself (RollMap).
+        bool maps = Game.MapRunOf(roll.Player) is { Area.Tier: > 0 };
+        if (maps) roll.MapRelated *= MapsOff;
+        // Scarabs of a kill's own roll drop in maps only; what other mechanics give has its own pick.
+        if (maps && weights.Scarabs > 0 && Scarabs(roll.Player) is { } scarabs
+            && scarabs.Roll(weights, roll.Monster.Level, AddedScarabs(), Random.Shared) is { } tier)
+            roll.AddTransform(drops => LogScarabs(roll, drops, scarabs, tier));
+        roll.AddTransform(drops => OnKillDrops(roll, drops, maps));
+    }
+
+    /// <summary>The global currency's factors at a monster level, for the drop tables as they are now (/reload publishes new ones).</summary>
+    Dictionary<string, double> CurrencyFactors(int level)
+    {
+        var data = DropDataProvider.Default.Current;
+        if (_factors is not { } known || !ReferenceEquals(known.Data, data)) _factors = known = new(data, new());
+        return known.ByLevel.GetOrAdd(level, l => MakeFactors(data, l));
+    }
+
+    Dictionary<string, double> MakeFactors(DropDataProvider.Snapshot data, int level)
+    {
+        var table = data.CurrencyWeights.Values.Where(r => r is { Enabled: true, Weight: > 0 })
+            .ToDictionary(r => r.CurrencyId, r => (r.Weight, r.DropLevel), StringComparer.Ordinal);
+        if (table.Count == 0) table = ItemDrops.Currency.ToDictionary(c => c.Id, c => (c.Weight, 1), StringComparer.Ordinal);
+        foreach (string added in DropSources.AddedCurrency.Keys) table.TryAdd(added, (AddedWeight, 1));
+        Dictionary<string, double> stock = new(StringComparer.Ordinal), shares = new(StringComparer.Ordinal);
+        foreach (var (type, share) in _currency.Entries)
+            if (table.TryGetValue(type.Id, out var row) && Math.Max(MinLevel(type), row.DropLevel) <= level)
+                (stock[type.Id], shares[type.Id]) = (row.Weight, share);
+        return DropMath.Factors(stock, shares);
+    }
+
+    void OnKillDrops(DropRoll roll, List<ItemDrops.Drop> drops, bool maps)
+    {
+        string monster = roll.Monster.VarietyId;
+        var rng = Random.Shared;
+        OnKillItems(roll, drops, rng);
+        // What another mod or league adds to the kill on purpose stays as it is.
+        ThinCommon(drops, d => !roll.Made.Any(m => ReferenceEquals(m, d.Item)) && !roll.Stacks.Any(s => s.Item == d.Type.Id || s.Item == d.Type.Name)
+            && !roll.Items.Any(n => n == d.Type.Id || n == d.Type.Name), rng);
+        Retier(roll.Player, drops, rng);
+        if (maps && !roll.Cancel) RollMap(roll, drops, rng);
+        if (monster is DropSources.BlackStar or DropSources.InfiniteHunger)
+        {
+            var split = monster == DropSources.BlackStar ? _embers : _ichors;
+            Reroll(drops, d => split.Hashes.Contains(d.Type.Hash), split, roll.Monster.Level, rng);
+        }
+        foreach (var rule in _bosses)
+        {
+            if (!rule.Bosses.Contains(monster))
+            {
+                if (rule.Exclusive) drops.RemoveAll(d => d.Type.Hash == rule.Type.Hash);
+                continue;
+            }
+            if (roll.Cancel) continue;
+            bool dropped = drops.Any(d => d.Type.Hash == rule.Type.Hash);
+            if (DropMath.Corrected(dropped, StockChance(monster, rule.Type.Id), rule.Chance, rng) == dropped) continue;
+            if (dropped) drops.RemoveAll(d => d.Type.Hash == rule.Type.Hash);
+            else drops.Add(new(ItemCatalog.Create(rule.Type) with { ItemLevel = (byte)Math.Clamp(roll.Monster.Level, 1, 100) }, rule.Type));
+        }
+    }
+
+    /// <summary>The chance the server's own boss tables give the item (ItemDrops.BossDrops: a pool row first, else the boss's item row).</summary>
+    static double StockChance(string boss, string item)
+    {
+        var data = DropDataProvider.Default.Current;
+        if (data.Bosses.TryGetValue(boss, out var row) && !row.Enabled) return 0;
+        if (data.BossPoolsOrEmpty.TryGetValue(boss, out var pool))
+        {
+            var rows = pool.Where(r => r.Enabled && r.ItemId == item).ToList();
+            if (rows.Count > 0)
+                return 1 - rows.Where(r => !r.UberOnly && r.PoolGroup is "independent" or "guaranteed_currency")
+                    .Aggregate(1.0, (none, r) => none * (1 - Math.Clamp(r.WeightOrChance, 0, 1)));
+        }
+        return data.BossItems.TryGetValue((boss, item), out var own) ? Math.Clamp(own.OverrideChance ?? own.Chance ?? 0, 0, 1) : 0;
+    }
+
+    // ---- scarabs ----
+
+    Dictionary<string, double> _scarabShares = [];
+    readonly Dictionary<ItemDrops, (object Data, ScarabTiers? Tiers)> _scarabTiers = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The tiers for the player's league kind, read again when the server's tables change; null when they cannot be used.</summary>
+    ScarabTiers? Scarabs(Player player)
+    {
+        var (drops, data) = (Game.DropsFor(player), DropDataProvider.Default.Current);
+        lock (_poolsLock)
+        {
+            if (_scarabTiers.TryGetValue(drops, out var known) && ReferenceEquals(known.Data, data)) return known.Tiers;
+            ScarabTiers? tiers = null;
+            try
+            {
+                if (GameData.Store is { } store)
+                {
+                    var rows = store.LoadRows(ScarabTiers.Table, "item_id").Select(r => ((string)r["item_id"]!, (string)r["tier"]!));
+                    tiers = new(drops.ActiveScarabs.Select(s => (s.Id, s.Name, s.DropLevel, Weight: drops.PublishedCategoryWeight("scarab", s.Id))).Where(s => s.Weight > 0),
+                        rows, _scarabShares, id => drops.PublishedCategoryWeight("scarab", id) > 0);
+                    if (tiers.Errors.Count == 0) _mod.Log($"scarab tiers: {tiers.Summary}.");
+                    else
+                    {
+                        _mod.Log($"the scarab tiers are wrong, so scarabs drop as without the mod: {string.Join("; ", tiers.Errors.Take(10))}{(tiers.Errors.Count > 10 ? $" and {tiers.Errors.Count - 10} more" : "")}.");
+                        tiers = null;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _mod.Log($"no scarab tiers, so scarabs drop as without the mod ({ex.Message}). The table comes with the next server start.");
+            }
+            _scarabTiers[drops] = (data, tiers);
+            return tiers;
+        }
+    }
+
+    /// <summary>The scarabs other mods added to the pool.</summary>
+    static IEnumerable<string> AddedScarabs() => DropPoolOverlays.Default.Snapshot.Where(e => e.Entry.Category == DropPoolCategory.Scarab)
+        .Select(e => Program.Items.Find(e.Entry.ItemId)?.Id).OfType<string>().Distinct();
+
+    void LogScarabs(DropRoll roll, List<ItemDrops.Drop> drops, ScarabTiers tiers, string tier)
+    {
+        foreach (var drop in drops)
+            if (!roll.Made.Any(m => ReferenceEquals(m, drop.Item)) && tiers.TierOf(drop.Type.Id) == tier)
+                _mod.Log($"scarab: tier {tier}, {drop.Type.Name}, from a {roll.Monster.Rarity} monster of level {roll.Monster.Level}.");
+    }
+
+    // ---- common currency ----
+
+    HashSet<uint> _common = [];
+    List<(int From, int To, double Percent)> _stacks = [];
+    double _commonKept;
+
+    void LoadCommon(Dictionary<string, double> common)
+    {
+        double from = common.GetValueOrDefault("Common from a chance of");
+        _commonKept = common.GetValueOrDefault("Drops that stay", 100) / 100;
+        _stacks = [.. Ranges(common)];
+        _common = [.. _currency.Entries.Where(e => e.Weight > 0 && e.Weight >= from).Select(e => e.Value.Hash)];
+        foreach (string scroll in new[] { "Scroll of Wisdom", "Portal Scroll" })
+            if (Find(scroll) is { } type) _common.Add(type.Hash);
+    }
+
+    /// <summary>Keeps some of the common currency's drops, a few of them as stacks. One that is a stack already only stays or goes.</summary>
+    void ThinCommon(List<ItemDrops.Drop> drops, Func<ItemDrops.Drop, bool> may, Random rng)
+    {
+        for (int i = drops.Count - 1; i >= 0; i--)
+        {
+            var drop = drops[i];
+            if (!_common.Contains(drop.Type.Hash) || !may(drop)) continue;
+            if (rng.NextDouble() >= _commonKept) drops.RemoveAt(i);
+            else if (drop.Item.StackSize <= 1 && ItemMath.Amount(_stacks, 100, rng) is > 1 and var size)
+                drops[i] = drop with { Item = drop.Item with { StackSize = (ushort)Math.Min(size, Math.Max(1, (int)drop.Type.MaxStack)) } };
+        }
+    }
+
+    static IEnumerable<(int From, int To, double Percent)> Ranges(IEnumerable<KeyValuePair<string, double>> settings) =>
+        from s in settings where ItemMath.Range(s.Key) is not null let r = ItemMath.Range(s.Key)!.Value select (r.From, r.To, s.Value);
+
+    // ---- equipment ----
+
+    readonly Dictionary<MonsterRarity, ItemDrops.Chances> _rarities = [];
+    List<(int From, int To, double Percent)> _quality = [], _rewardQuality = [];
+    double _qualityMonster;
+    Dictionary<string, double> _uniqueShares = [];
+    // By league kind: Ruthless has its own uniques. Built when first needed and again when the server's tables change.
+    readonly Dictionary<ItemDrops, (object Data, long Revision, UniquePool Pool)> _pools = new(ReferenceEqualityComparer.Instance);
+    readonly Lock _poolsLock = new();
+
+    void LoadItems(Choices choices)
+    {
+        foreach (var rarity in Enum.GetValues<MonsterRarity>())
+        {
+            double Chance(string of) => Math.Clamp(choices.Rarities.GetValueOrDefault($"{rarity} monster: {of}"), 0, 100) / 100;
+            _rarities[rarity] = new(Chance("unique"), Chance("rare"), Chance("magic"));
+        }
+        _uniqueShares = choices.Uniques;
+        _quality = [.. Ranges(choices.Quality.Where(q => !q.Key.Contains(':')))];
+        _rewardQuality = [.. Ranges(choices.Quality.Where(q => q.Key.Contains(':')))];
+        _qualityMonster = choices.Quality.GetValueOrDefault("Rare monster is a quality monster") / 100;
+    }
+
+    UniquePool Uniques(Player player)
+    {
+        var (drops, data, revision) = (Game.DropsFor(player), DropDataProvider.Default.Current, Game.UniquesFor(player).Revision);
+        lock (_poolsLock)
+        {
+            if (_pools.TryGetValue(drops, out var known) && ReferenceEquals(known.Data, data) && known.Revision == revision) return known.Pool;
+            var pool = new UniquePool(Game.UniquesFor(player), drops, Game.ItemsFor(player), _uniqueShares);
+            _pools[drops] = (data, revision, pool);
+            _mod.Log($"{pool.Count} uniques drop anywhere{(pool.Unknown.Count > 0 ? $"; not among them, ignored: {string.Join(", ", pool.Unknown)}" : "")}.");
+            return pool;
+        }
+    }
+
+    /// <summary>Gives a kill's equipment the rarity, unique and quality of the settings. What other mods made or named, boss
+    /// uniques and encounter uniques stay.</summary>
+    void OnKillItems(DropRoll roll, List<ItemDrops.Drop> drops, Random rng)
+    {
+        if (!drops.Any(d => KindOf(d.Type) is not null)) return;
+        var (player, level) = (roll.Player, roll.Monster.Level);
+        bool inMap = Game.MapRunOf(player) is { Area.Tier: > 0 };
+        player.Area.Monsters.TryGetValue(roll.Monster.ObjectId, out var monster);
+        var loot = Game.LootModifiersOf(player, monster, ServerLevels.AreaLevel(player.Layout.Id) is > 0 and var area ? area : level,
+            (roll.Monster.X, roll.Monster.Y));
+        double uniques = SystemSettings.Default.DropUniqueChanceMultiplier * SystemSettings.Default.DropMultiplier("unique_rarity") * loot.SafePartyUniqueFactor;
+        double factor = Program.LeagueFor(player).Rules.EquipmentRarityMultiplier * roll.Rarity;
+        ItemDrops.Chances Rolled(ItemDrops.Chances c) =>
+            ItemDrops.WithIncreasedRarity(c with { Unique = c.Unique * uniques }, loot.MonsterIncreasedRarityPct, factor);
+        var (stock, wanted) = (Rolled(ItemDrops.RarityChances(roll.Monster.Rarity)), Rolled(_rarities[roll.Monster.Rarity]));
+        bool reward = roll.Monster.Rarity == MonsterRarity.Rare
+            && (monster?.Effects[Stat.DroppedItemsHave1To30Quality] > 0 || rng.NextDouble() < _qualityMonster);
+        var mods = Game.MapModsOf(player);
+        for (int i = 0; i < drops.Count; i++)
+        {
+            var drop = drops[i];
+            if (roll.Made.Any(m => ReferenceEquals(m, drop.Item)) || KindOf(drop.Type) is not { } kind) continue;
+            drop = Rerarity(player, roll, drop, kind, stock, wanted, inMap, rng);
+            // Map modifiers that promise 20% quality keep it.
+            bool promised = drop.Item.Quality == 20 && mods is not null
+                && (mods.Get(Stat.MapFlasksDropWithMaxQualityChancePct) > 0 && kind == ItemMath.Kind.Flask
+                    || mods.Get(Stat.MapWeaponsDrop20PctQualityPctChance) > 0 && drop.Type.Components.Contains("Weapon"));
+            drops[i] = promised ? drop : WithQuality(drop, reward, rng);
+        }
+    }
+
+    ItemDrops.Drop Rerarity(Player player, DropRoll roll, ItemDrops.Drop drop, ItemMath.Kind kind, ItemDrops.Chances stock,
+        ItemDrops.Chances wanted, bool inMap, Random rng)
+    {
+        var item = drop.Item;
+        if (item.Corrupted || item.Mirrored || item.Vestigial || item.Synthesised || item.FracturedCount > 0) return drop;
+        string? unique = Uniques(player).NameOf(item);
+        if (item.Rarity == ItemRarity.Unique && (unique is null || OwnUnique(roll, unique))) return drop;
+        int was = 3 - (int)item.Rarity;
+        int now = ItemMath.Correct(was, ItemMath.Stock(stock.Unique, stock.Rare, stock.Magic, kind),
+            ItemMath.Wanted(wanted.Unique, wanted.Rare, wanted.Magic, kind), rng);
+        if (now == 0)
+        {
+            if (Uniques(player).Roll(roll.Monster.Level, item.ItemLevel, inMap, rng) is { } rolled) return rolled;
+            if (was == 0) return drop;
+            now = kind == ItemMath.Kind.Flask ? 2 : 1;
+        }
+        if (now == was) return drop;
+        // A unique that is none any more: a new item of its base.
+        var plain = ItemCatalog.Create(drop.Type, item.Sockets, item.Links, rng) with
+        {
+            ItemLevel = item.ItemLevel, Quality = item.Quality, Influences = item.Influences,
+        };
+        return drop with { Item = now == 3 ? plain : Game.RollsFor(player).Roll(plain, now == 1 ? ItemRarity.Rare : ItemRarity.Magic, rng) with { Identified = false } };
+    }
+
+    /// <summary>Whether the boss's own table or another mod drops this unique.</summary>
+    static bool OwnUnique(DropRoll roll, string name)
+    {
+        var data = DropDataProvider.Default.Current;
+        bool Is(string id) => UniqueCatalog.NameKey(id).Equals(name, StringComparison.OrdinalIgnoreCase);
+        return roll.Items.Any(i => UniqueCatalog.NameKey(i).StartsWith(name, StringComparison.OrdinalIgnoreCase))
+            || data.BossPoolsOrEmpty.TryGetValue(roll.Monster.VarietyId, out var pool) && pool.Any(r => Is(r.ItemId))
+            || roll.Monster.Rarity == MonsterRarity.Unique && data.BossItems.Keys.Any(k => k.BossId == roll.Monster.VarietyId && Is(k.ItemId));
+    }
+
+    static ItemMath.Kind? KindOf(ItemCatalog.BaseType type) =>
+        ItemDrops.EquipmentClasses.Contains(type.Class) && type.Class is not ("Jewel" or "AbyssJewel") ? ItemMath.Kind.Equipment
+        : type.Class is "Jewel" or "AbyssJewel" ? ItemMath.Kind.Jewel
+        : type.Class is "LifeFlask" or "ManaFlask" or "HybridFlask" or "UtilityFlask" or "UtilityFlaskCritical" ? ItemMath.Kind.Flask : null;
+
+    /// <summary>The quality of the settings in place of the server's, for what can have one; more than 20% is something special already.</summary>
+    ItemDrops.Drop WithQuality(ItemDrops.Drop drop, bool reward, Random rng)
+    {
+        if (!drop.Type.Components.Contains("Quality") || drop.Type.Class is "Quiver" or "Jewel" or "AbyssJewel"
+            || drop.Item.Quality > 20 || drop.Item.Corrupted || drop.Item.Mirrored) return drop;
+        int quality = reward ? ItemMath.Amount(_rewardQuality, 0, rng) : ItemMath.Amount(_quality, 100, rng);
+        return quality == drop.Item.Quality ? drop : drop with { Item = drop.Item with { Quality = (byte)quality } };
+    }
+
+    /// <summary>A container's uniques and quality; how rare its items are is its own.</summary>
+    void OnChestItems(Player player, List<ItemDrops.Drop> drops, bool strongbox, Random rng)
+    {
+        int level = Math.Clamp(ServerLevels.AreaLevel(player.Layout.Id), 1, 100);
+        for (int i = 0; i < drops.Count; i++)
+        {
+            if (KindOf(drops[i].Type) is null) continue;
+            if (Uniques(player).NameOf(drops[i].Item) is not null && !drops[i].Item.Corrupted
+                && Uniques(player).Roll(level, drops[i].Item.ItemLevel, inMap: level >= 68, rng) is { } unique) drops[i] = unique;
+            // A strongbox's 20% may be its modifier's.
+            if (!strongbox || drops[i].Item.Quality < 20) drops[i] = WithQuality(drops[i], reward: false, rng);
+        }
+    }
+
+    // ---- maps ----
+
+    /// <summary>The kill's own map. The server's roll is asked whether there is one, with the chance scaled to the wanted
+    /// one (so the map's quantity and the like still count); gold it pays in place of a low map counts as a map.</summary>
+    void RollMap(DropRoll roll, List<ItemDrops.Drop> drops, Random rng)
+    {
+        var (player, monster) = (roll.Player, roll.Monster);
+        double wanted = monster.Rarity switch
+        {
+            MonsterRarity.Normal => _maps.Normal,
+            MonsterRarity.Magic => _maps.Magic,
+            MonsterRarity.Rare => _maps.Rare,
+            _ => AtlasKeystoneMechanics.IsMapBoss(player, monster) ? _maps.Boss : _maps.Unique,
+        };
+        double stock = MapRules.StockChance(monster.Rarity) * SystemSettings.Default.DropMultiplier("maps");
+        if (stock <= 0 || Game.MapRunOf(player) is not { } run) return;
+        if (Game.RollMapDropForKill(player, monster.Level, monster.Rarity, run.Area.Tier, rng,
+                roll.MapRelated / MapsOff * wanted / stock) is not { } rolled) return;
+        var map = rolled.Type.Class == ItemDrops.GoldClass || Ordinary(rolled)
+            ? MakeMap(player, run, monster.Level, monster.Rarity, rng) : rolled;
+        if (map is null) return;
+        drops.Add(map);
+        if (Game.MapModsOf(player)?.Get(Stat.MapDroppedMapsAreDuplicatedChancePermillage) is int twice and > 0 && rng.Next(1000) < twice)
+            drops.Add(map);
+    }
+
+    /// <summary>Gives the maps the server dropped inside a map a tier from the table.</summary>
+    void Retier(Player player, List<ItemDrops.Drop> drops, Random rng)
+    {
+        if (Game.MapRunOf(player) is not { Area.Tier: > 0 } run) return;
+        int level = ServerLevels.AreaLevel(player.Layout.Id);
+        for (int i = 0; i < drops.Count; i++)
+            if (Ordinary(drops[i]) && MakeMap(player, run, level, MonsterRarity.Normal, rng) is { } map)
+                drops[i] = map;
+    }
+
+    /// <summary>An ordinary tier 1 to 16 map, or a Nightmare map the server made of one: not a unique or special map.</summary>
+    bool Ordinary(ItemDrops.Drop drop) => drop.Item.Rarity != ItemRarity.Unique
+        && (_mapHashes.Contains(drop.Type.Hash) || drop.Type.Hash == _nightmareType?.Hash);
+
+    ItemDrops.Drop? MakeMap(Player player, MapDevice.Run run, int level, MonsterRarity rarity, Random rng)
+    {
+        var mods = Game.MapModsOf(player);
+        int tier = MapRules.PickTier(run.Area.Tier, rng);
+        // "Maps found are 1 tier higher" chances of the Atlas and scarabs count on top of the table.
+        int upgrade = mods?.Get(Stat.MapTierBonusPermillage) ?? 0;
+        if (upgrade > 0) tier = Math.Min(16, tier + upgrade / 1000 + (rng.Next(1000) < upgrade % 1000 ? 1 : 0));
+        // Not inside Nightmare maps, and only on the Atlas.
+        if (tier == 16 && run.Atlas && (mods?.Get(Stat.MapIsUberMap) ?? 0) == 0 && _nightmareType is { } type && player.Instance is { } instance)
+        {
+            var state = Game.LootStateOf(instance);
+            int voidstones = System.Numerics.BitOperations.PopCount((uint)Game.SocketedVoidstoneMask(player));
+            if (rng.NextDouble() < MapRules.NightmareChance(_nightmare, voidstones, state.NightmareMapsDropped))
+            {
+                Interlocked.Increment(ref state.NightmareMapsDropped);
+                var item = ItemCatalog.Create(type) with { ItemLevel = (byte)Math.Clamp(Math.Max(84, level + ItemDrops.ItemLevelBonus(rarity)), 1, 100) };
+                return new(Game.RollsFor(player).Roll(item, ItemRarity.Rare, rng) with { Identified = false }, type);
+            }
+        }
+        return Game.DropsFor(player).MapAtTier(tier, level, rarity, rng, mods?.Get(Stat.MapDroppedMapsRarityPlusPct) ?? 0,
+            (mods?.Get(Stat.MapDroppedMapsAreCorruptedWith8Mods) ?? 0) > 0);
+    }
+
+    // ---- chests and the ground ----
+
+    // A container rolls its currency from the server's own weights (a mod's weights reach kills only): pick it again.
+    void OnChest(Player player, string kind, string id, List<ItemDrops.Drop> drops)
+    {
+        bool strongbox = kind != "chest";
+        var contents = strongbox ? StrongboxCatalog.Find(id)?.Kind : null;
+        // A Cartographer's Strongbox is about its maps.
+        if (contents != StrongboxCatalog.Contents.Map) ThinMaps(drops, _maps.Chests, Random.Shared);
+        Retier(player, drops, Random.Shared);
+        OnChestItems(player, drops, strongbox, Random.Shared);
+        // Armourer's, Blacksmith's and Artisan's boxes hold quality currency only.
+        if (contents == StrongboxCatalog.Contents.QualityCurrency) return;
+        // A strongbox's Vaal Orb may be the Atlas passive's, which promises that one.
+        Reroll(drops, d => _chestCurrency.Contains(d.Type.Hash) && !(strongbox && d.Type.Hash == _vaalOrb), _currency,
+            ServerLevels.AreaLevel(player.Layout.Id), Random.Shared);
+        // A strongbox is opened for what is in it.
+        if (!strongbox) ThinCommon(drops, _ => true, Random.Shared);
+    }
+
+    /// <summary>Keeps each ordinary tier 1 to 16 map with this chance; unique, Nightmare and other special maps always stay.</summary>
+    void ThinMaps(List<ItemDrops.Drop> drops, double keep, Random rng)
+    {
+        if (keep < 1) drops.RemoveAll(d => _mapHashes.Contains(d.Type.Hash) && d.Item.Rarity != ItemRarity.Unique && rng.NextDouble() >= keep);
+    }
+
+    static void Reroll(List<ItemDrops.Drop> drops, Func<ItemDrops.Drop, bool> which, Split split, int level, Random rng)
+    {
+        for (int i = 0; i < drops.Count; i++)
+            if (which(drops[i]))
+            {
+                var item = split.Reroll(drops[i].Item, level, rng);
+                if (Program.Items.ByHash(item.TypeHash) is { } type) drops[i] = new(item, type);
+            }
+    }
+
+    Item OnGround(Player player, Item item)
+    {
+        if (_ground.TryGetValue(item.TypeHash, out var split))
+            return split.Reroll(item, ServerLevels.AreaLevel(player.Layout.Id), Random.Shared);
+        // A Scrying Orb is made for the area it dropped in; without one it cannot be used.
+        return item.TypeHash == _scryingOrb && item.ScryingAreaHash is null ? item with { ScryingAreaHash = player.Layout.Hash } : item;
+    }
+}

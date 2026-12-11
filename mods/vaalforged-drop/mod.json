@@ -1,0 +1,43 @@
+{
+  "id": "vaalforged-drop",
+  "name": "Vaalforged Drop",
+  "description": "Sets which currency drops and how often: global currency shares, Beyond, Maven, Eldritch, Astrolabe and boss currency chances, and how many maps drop, from settings.json.",
+  "author": "Vaalytics",
+  "version": "0.10.0",
+  "compatibleClientVersions": [
+    "0.7.3-beta"
+  ],
+  "kind": "feature",
+  "depends": [
+    "Game"
+  ],
+  "leagues": "all",
+  "enabled": true,
+  "nativeClient": {
+    "required": false,
+    "sdkVersionRange": ">=1.5.0 <2.0.0",
+    "supportedBuilds": [
+      "3.29.3d",
+      "3.29.3c"
+    ],
+    "assembly": "vaalforged-drop.Client.dll",
+    "payloadDir": "client-assets",
+    "overlays": [
+      "Metadata/UI/Mods/vaalforged-drop/DropTabWide.ui",
+      "Metadata/UI/Mods/vaalforged-drop/DropTabCompact.ui",
+      "Metadata/UI/Mods/vaalforged-drop/DropTabSmall.ui"
+    ],
+    "replaces": [],
+    "rawAccess": false,
+    "customOpcodes": [],
+    "gealBuiltins": [],
+    "customControls": [],
+    "contentRegistries": [],
+    "serverHalf": {
+      "id": "vaalforged-drop",
+      "minVersion": "0.6.0",
+      "supportsGracefulFallback": true,
+      "channelName": "vaalforged-drop"
+    }
+  }
+}
