@@ -1,7 +1,7 @@
 # VAALFORGED: Drop
 
-**A loot rework for [LocalExile](https://github.com/LocalExile/LocalExile): its own currency, scarab, unique, map and
-quality drops, all of which you can tune yourself.**
+**A loot rework for [LocalExile](https://github.com/LocalExile/LocalExile): its own currency, scarab, divination card, unique,
+map and quality drops, all of which you can tune yourself.**
 
 > [!CAUTION]
 > ## 🚧 WORK IN PROGRESS 🚧
@@ -25,7 +25,8 @@ a **Vaalforged Drop** tab where you can customize the drops yourself:
 
 - **Free mode**: change any chance the mod has, right in the game. **Vaalforged loot** switches back to the mod's
   own values and keeps yours for later.
-- **14 categories**, from currency, scarabs and maps to uniques, quality and overall quantity.
+- **16 categories**, from currency, scarabs, divination cards and maps to uniques, quality and overall quantity.
+- **Every scarab and card by name**: scarabs grouped by type (Ritual, Ultimatum, Breach...) and cards by tier, each with a weight of its own.
 - **Sort** every list by chance, and **Reset** everything to the defaults.
 
 | | Vaalforged Drop alone | + All The Commands |
@@ -38,9 +39,10 @@ a **Vaalforged Drop** tab where you can customize the drops yourself:
 
 | | |
 |---|---|
-| **Currency** | Its own rarity for every orb, from semi-common Ancient Orbs to very rare Divine Orbs. |
+| **Currency** | Its own rarity for every orb, from semi-common Ancient Orbs to very rare Divine Orbs. Changing one leaves the others as they are. |
 | **Less clutter** | Only one in five drops of the commonest orbs and scrolls stays, some of them as stacks of up to 20. |
 | **Scarabs** | Five tiers, from Common (65%) to Extreme (0.1%), for scarabs that monsters drop in maps. |
+| **Divination cards** | Six tiers, from T0 Ultra rare (House of Mirrors, The Apothecary...) to T5 Junk, for cards that monsters drop in maps. |
 | **Uniques** | Picked by tier, with a chance of their own for 34 of the rarest. |
 | **Equipment** | How often monsters drop magic, rare and unique items, and quality of up to 30%. |
 | **Maps** | How often maps drop, which tier they are, and Nightmare maps. |
@@ -58,7 +60,7 @@ The exact numbers are in the [mod's own README](mods/vaalforged-drop/README.md).
 
 2. *Optional, for the tab:* add `https://github.com/epitqvistor/AllTheCommands` the same way, install
    **All The Commands**, and turn on **Settings → Enable LECE client extender**.
-3. **Restart the server and the game.** The scarab tiers are set up when the server starts.
+3. **Restart the server and the game.** The scarab and card tiers are set up when the server starts.
 
 ## Requirements
 

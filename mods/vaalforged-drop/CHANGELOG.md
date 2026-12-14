@@ -1,5 +1,43 @@
 # Changelog — Vaalforged Drop
 
+## [0.12.2] - 2026-12-15
+
+### Fixed
+- The category buttons in the tab were spaced unevenly: at the game's 0.9 scale (1440p) their step came to 46.8 pixels,
+  so they started 46 or 47 pixels apart and some edges were blurred. They are now 60 apart and 50 high (54 and 45 pixels),
+  so every button is drawn alike.
+
+## [0.12.1] - 2026-12-15
+
+### Fixed
+- Setting a currency to Never drop, or changing its chance, no longer changes the others: the server picks currency by
+  the mod's defaults, then a currency set rarer loses some of its drops and one set more common comes as extra drops.
+  Before, its share went to all the others, so two orbs at never made every other currency 1.66 times as common.
+  Chests and strongboxes work the same way. The tab's "Really" for currency now stays put for the others.
+- The tab stayed on "Asking the server for the drop chances...": with every card and scarab the answer grew past the
+  64 KB one message can carry, so the server could not send it. It now comes in parts that the tab puts together, and a
+  message that cannot be sent is written to the server's log. Both halves must be 0.12.1.
+
+## [0.12.0] - 2026-12-15
+
+### Added
+- Divination card tiers: when a monster in a map drops a card, its tier is picked first (T0 the chase cards such as
+  House of Mirrors and The Apothecary, down to T5 the cheapest), then the card among that tier's. The tiers follow
+  NeverSink's filter; their default chances are the server's own, so cards drop as before until they are changed.
+  A tier with no card in the map, as the server answers, takes no part. Needs a server restart after installing.
+- Two new categories in the tab: Card tiers, and Cards, where every card is under its tier with its own weight.
+- The tab's category list fits sixteen.
+
+### Changed
+- Scarab and card weights show as plain numbers, not percentages.
+
+## [0.11.0] - 2026-12-13
+
+### Added
+- Scarabs in the tab open by type (Ritual, Ultimatum, Breach...): each scarab's weight within its tier can be changed,
+  and "Really" shows its true chance among scarabs that drop. The tier chances are at the top.
+  Misc. and Horned scarabs are split into enemy and area ones, after the other types.
+
 ## [0.10.0] - 2026-12-11
 
 ### Added

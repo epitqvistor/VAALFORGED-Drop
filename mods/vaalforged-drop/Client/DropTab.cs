@@ -102,9 +102,11 @@ internal sealed class DropTab(IClientContext context)
         _rows.Clear();
     }
 
-    public void OnState(DropState state)
+    readonly DropParts.Joiner _parts = new();
+
+    public void OnState(DropState part)
     {
-        if (state.Id != _stateId) return;
+        if (part.Id != _stateId || _parts.Add(part) is not { } state) return;
         _loading = false;
         if (state.Success)
         {
@@ -196,12 +198,21 @@ internal sealed class DropTab(IClientContext context)
             var e = _editor.Row(i, _rows.Count);
             if (r.Button.Button is { } button) button.Visible = e is not null;
             if (e is null) continue;
-            bool changed = _editor.Changed(e);
+            bool changed = _editor.Changed(e), header = DropEditor.IsHeader(e);
             if (r.Button.Highlight is { } h) h.Visible = e == _editor.Selected;
+            if (header)
+            {
+                SetText(r.Name, e.Label);
+                SetText(r.Chance, "");
+                SetText(r.Odds, _editor.Odds(e));
+                SetText(r.Default, "");
+                if (r.Name is not null) r.Name.ForegroundColor = Gold;
+                continue;
+            }
             SetText(r.Name, changed ? e.Label + " *" : e.Label);
-            SetText(r.Chance, DropEditor.Percent(_editor.Value(e)));
+            SetText(r.Chance, DropEditor.Shown(e, _editor.Value(e)));
             SetText(r.Odds, _editor.Odds(e));
-            SetText(r.Default, DropEditor.Percent(e.Default));
+            SetText(r.Default, DropEditor.Shown(e, e.Default));
             foreach (var label in new[] { r.Name, r.Chance })
                 if (label is not null) label.ForegroundColor = changed ? Warning : Text;
         }
@@ -210,9 +221,9 @@ internal sealed class DropTab(IClientContext context)
         Put("item_title", s?.Label ?? group.Title);
         Put("help_1", group.Line1);
         Put("help_2", group.Line2);
-        Put("item_value", s is null ? "" : DropEditor.Percent(_editor.Value(s)), s is not null && _editor.Changed(s) ? Warning : Text);
+        Put("item_value", s is null ? "" : DropEditor.Shown(s, _editor.Value(s)), s is not null && _editor.Changed(s) ? Warning : Text);
         Put("item_odds", s is null ? "" : group.Share ? $"Really {_editor.Odds(s)} of these drops" : group.Id == "quantity" ? $"Now {_editor.Odds(s)}" : $"Really {_editor.Odds(s)}");
-        Put("item_default", s is null ? "" : $"Default {DropEditor.Percent(s.Default)}");
+        Put("item_default", s is null ? "" : $"Default {DropEditor.Shown(s, s.Default)}");
 
         bool idle = _saving is null && !_loading, unlocked = _canEdit && _free && idle, edit = unlocked && s is not null;
         foreach (string name in new[] { "div10", "div2", "minus", "plus", "mul2", "mul10", "zero", "default", "paste" }) Enable(name, edit);

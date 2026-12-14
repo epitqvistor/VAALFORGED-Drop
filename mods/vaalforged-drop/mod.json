@@ -3,7 +3,7 @@
   "name": "Vaalforged Drop",
   "description": "Sets which currency drops and how often: global currency shares, Beyond, Maven, Eldritch, Astrolabe and boss currency chances, and how many maps drop, from settings.json.",
   "author": "Vaalytics",
-  "version": "0.10.0",
+  "version": "0.12.2",
   "compatibleClientVersions": [
     "0.7.3-beta"
   ],
@@ -35,7 +35,7 @@
     "contentRegistries": [],
     "serverHalf": {
       "id": "vaalforged-drop",
-      "minVersion": "0.6.0",
+      "minVersion": "0.12.1",
       "supportsGracefulFallback": true,
       "channelName": "vaalforged-drop"
     }

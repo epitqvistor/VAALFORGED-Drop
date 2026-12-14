@@ -10,7 +10,7 @@ The server still decides *whether* something drops. The shares decide *what* it 
 
 | Setting | Applies to |
 |---|---|
-| `currency` | Orbs from monsters, chests and strongboxes. Scrolls and the amount of currency stay as they are; area level limits still apply. Includes Scrying Orb (area level 78+), Divine Vessel, Reflecting Mist, Crystallised Rancour and Broken Mirror of Kalandra (68+), Stacked Deck and Hinekora's Lock; the server's own sources of those remain. |
+| `currency` | Orbs from monsters, chests and strongboxes. Each chance counts against the others at their defaults, so changing one (or setting it to never drop) changes that currency alone. Scrolls and the amount of currency stay as they are; area level limits still apply. Includes Scrying Orb (area level 78+), Divine Vessel, Reflecting Mist, Crystallised Rancour and Broken Mirror of Kalandra (68+), Stacked Deck and Hinekora's Lock; the server's own sources of those remain. |
 | `common` | Keeps the commonest orbs (those with a chance of 2.5% or more) and scrolls from covering the ground: 20% of their drops from monsters and chests stay, a quarter of those as 2 to 5, a tenth as 6 to 10 and a twentieth as 11 to 20. Strongboxes keep all. |
 | `tainted` | Tainted currency (Beyond). Volatile Vaal Orbs are left alone. |
 | `chisels` | Maven's Chisels. |
@@ -21,6 +21,9 @@ The server still decides *whether* something drops. The shares decide *what* it 
 | `rarities` | Chance that equipment a monster drops is unique, rare or magic, by the monster's rarity, before increased item rarity. Containers keep their own. Nothing guaranteed, made by another mod or from a boss's own table changes. |
 | `uniques` | Which unique it is when one that drops anywhere drops, from monsters, chests and strongboxes: a whole tier, or a T0 or T1 unique by name. The tiers are the server's own. T0 or T1 uniques not listed count as Tier 2; a tier with nothing for the area level gives way to the next more common one. |
 | `quality` | Quality of dropped weapons, armour and flasks (not jewellery, jewels, quivers, gems or maps). "Quality monster" chances are for rare monsters whose items have 1 to 30% quality; the game data gives none of them that, so *Rare monster is a quality monster* sets how many are (0 by default). |
+| `cardTiers` | Which tier it is when a monster in a map drops a divination card: T0 (the chase cards) to T5 (the cheapest). The defaults are the server's own shares, so cards drop as without the mod until they are changed. A tier with no card in that map takes no part. In the campaign the server's own pick stays. |
+| `cardWeights` | How likely each card is within its tier: the server's own weights times 10000 by default. In the tab they are under Cards, by tier. |
+| `scarabWeights` | How likely each scarab is within its tier: the server's own weights times 100 by default. In the tab they are under Scarabs, by type. |
 | `scarabs` | Which tier it is when a monster drops a scarab in a map: Common 65%, Uncommon 25%, Rare 8.5%, Mythic 1.4%, Extreme 0.1%. Several scarabs of one kill share the tier. Within a tier the server's own weights, drop levels and Atlas stats decide. Strongboxes, league mechanics, vendors and map stats that add scarabs keep their own pick, and scarabs of other mods their chance. |
 | `bosses` | Chance in percent per kill, replacing the server's own chance for that boss. |
 
@@ -59,6 +62,14 @@ The mod adds the table `vaalforged_scarab_tiers` to the server's world.db **at t
 one row per scarab that drops, with its tier (`common`, `uncommon`, `rare`, `mythic`, `extreme`). Edit the rows and use
 `/reload` to move a scarab. If a scarab that drops has no tier, or one that does not drop is listed, the log
 says which and scarabs drop as without the mod. Each scarab the roll gives is in the log with its tier.
+
+## Card tiers
+
+The table `vaalforged_card_tiers` comes the same way: one row per divination card that drops, with its tier (`t0` to
+`t5`). The tiers follow NeverSink's filter of 2026-11-30: `t0` is the rarest cards of its top tier (House of Mirrors,
+The Apothecary, The Doctor, The Fiend...), `t5` the cards it hides. Most cards drop only in some maps; the server keeps
+to that, and the mod asks it once per map which tiers have a card there. Each card the roll gives is in the log with
+its tier.
 
 ## Compatibility
 
