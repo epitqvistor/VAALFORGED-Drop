@@ -9,6 +9,9 @@ public static class DropSettings
     // Stored as fractions (1 is 100%), by the most each may be in percent; the other groups are stored in percent.
     static readonly Dictionary<string, double> Fractions = new(StringComparer.Ordinal) { ["maps"] = 100, ["quantity"] = 1000 };
 
+    /// <summary>The highest value of groups that go above 100.</summary>
+    static readonly Dictionary<string, double> Limits = new(StringComparer.Ordinal) { ["cardWeights"] = 10000 };
+
     static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
     {
         ["normal"] = "Normal monster", ["magic"] = "Magic monster", ["rare"] = "Rare monster", ["unique"] = "Unique monster",
@@ -38,7 +41,8 @@ public static class DropSettings
             {
                 double now = Shown(group, value!.GetValue<double>());
                 double stock = defaults[group]?[key] is JsonNode d ? Shown(group, d.Deserialize<double>()) : now;
-                list.Add(new(group, key, Fractions.ContainsKey(group) ? Labels.GetValueOrDefault(key, key) : key, now, stock));
+                list.Add(new(group, key, Fractions.ContainsKey(group) ? Labels.GetValueOrDefault(key, key)
+                    : group == "cardTiers" ? DropEditor.CardTierNames.GetValueOrDefault(key, key) : key, now, stock));
             }
         return [.. list];
     }
@@ -51,7 +55,7 @@ public static class DropSettings
         {
             if (change is null || change.Group is null || change.Key is null
                 || values[change.Group] is not JsonObject group || !group.ContainsKey(change.Key)) return "The mod does not have one of these chances; nothing was saved.";
-            if (!double.IsFinite(change.Value) || change.Value < 0 || change.Value > Fractions.GetValueOrDefault(change.Group, 100))
+            if (!double.IsFinite(change.Value) || change.Value < 0 || change.Value > Fractions.GetValueOrDefault(change.Group, Limits.GetValueOrDefault(change.Group, 100)))
                 return $"{change.Key} is outside its limits; nothing was saved.";
             group[change.Key] = Fractions.ContainsKey(change.Group) ? Clean(change.Value / 100) : change.Value;
         }

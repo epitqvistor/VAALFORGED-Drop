@@ -15,6 +15,17 @@ public static class DropMath
         return factors;
     }
 
+    /// <summary>How many more of an entry one drop of its pool brings, when the entry is <paramref name="ratio"/> times as
+    /// common as its default and <paramref name="chance"/> of the pool's drops are it at the default: on average
+    /// chance * (ratio - 1), one by one, so the entry is that much more common and nothing else changes.</summary>
+    public static int Extra(double chance, double ratio, Random rng)
+    {
+        int extra = 0;
+        for (double left = chance * (ratio - 1); left > 0; left--)
+            if (rng.NextDouble() < Math.Min(1, left)) extra++;
+        return extra;
+    }
+
     /// <summary>One of the candidates by weight, or null when none has any.</summary>
     public static T? Pick<T>(IReadOnlyList<(T Value, double Weight)> from, Func<T, bool> allowed, Random rng) where T : class
     {
