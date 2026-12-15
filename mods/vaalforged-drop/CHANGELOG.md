@@ -1,5 +1,39 @@
 # Changelog — Vaalforged Drop
 
+## [0.13.1] - 2026-12-15
+
+### Changed
+- T0 and T1 cards (about 1 divine and up) are ordered by price: the rarest weights of those tiers go to the most
+  expensive cards, so House of Mirrors is now the rarest card (1 in about 4.4 million) and no chase card is more common
+  than a cheaper one. Stacked Deck data had The Demon, History, The Price of Devotion and The Insane Cat rarer.
+- Currency worth more than a Divine Orb follows its price (poe.ninja, league Covens) on a line between Divine Orb and
+  Mirror of Kalandra, which stay as they were: Hinekora's Lock 1 in about 689,000 currency drops (was 101,000),
+  Reflecting Mist 1 in 52,000 (was 5,000), Fracturing Orb 1 in 42,000 (was 307,000), Crystallised Rancour 1 in 10,000
+  (was 2,000). The dearer one is now always the rarer one; cheaper currency is unchanged.
+
+### Fixed
+- Reflecting Mist followed only part of its chance: the server also drops it from monsters on its own (a global rare
+  drop, about one in 2,000 currency drops), so it came about 6 times as often as a Divine Orb whatever the tab said.
+  The mod now takes those away from kills and gives it its own chance alone.
+
+## [0.13.0] - 2026-12-15
+
+### Changed
+- Divination card tiers follow the cards' prices (poe.ninja, league Covens): T0 from about 5 divine, T1 from 1, T2 from
+  50 chaos, T3 from 10, T4 from 1, T5 below. A new world.db update moves 153 cards; NeverSink's filter had put cheap
+  cards such as The Mayor, Lonely Warrior and The Endless Darkness among the chase cards.
+- Card weights: every card's share of 3.18 to 3.29 Stacked Deck openings (nerdyjoe's sheet). Boss cards, which decks
+  never give and the server had at a placeholder weight (The Mayor, Outfoxed and Damnation 6 times rarer than House of
+  Mirrors), get one from their price. No card is rarer than the median card of a more valuable tier.
+- The tier chances are the tiers' shares of those weights, so a card's chance is its weight against all cards.
+- Scarabs: the server's weights agree with 105,776 scarabs from the scarab vendor (ScarabEV) but for three. Trarthan
+  Scarab of Surprising Alliances moves to Mythic (0.04% of scarabs, not 0.57%), Trarthan Scarab of Renown to Rare
+  (0.30%, not 0.09%), and Abyss Scarab of the Consort gets its observed weight (0.03%, not 0.08%).
+
+### Fixed
+- Birth of the Three, Blessing of God, Luck of the Vaal, The Devastator and Treasures of the Vaal, disabled in the game,
+  no longer drop from the card roll.
+
 ## [0.12.2] - 2026-12-15
 
 ### Fixed

@@ -44,9 +44,10 @@ public sealed class VaalforgedDropMod : IMod
     sealed record Factors(DropDataProvider.Snapshot Data, ConcurrentDictionary<int, CurrencyLevel> ByLevel);
 
     /// <summary>The currency at one level: the factors that make the server pick by the mod's default chances, the ids
-    /// it picks among, and the currencies set away from their default, each with its default chance per currency drop.</summary>
+    /// it picks among, the currencies set away from their default, each with its default chance per currency drop, and
+    /// the currencies the server also drops on its own, each with the chance per currency drop the mod gives it.</summary>
     sealed record CurrencyLevel(Dictionary<string, double> Factors, HashSet<string> Pool,
-        List<(ItemCatalog.BaseType Type, double Ratio, double Chance)> Changed);
+        List<(ItemCatalog.BaseType Type, double Ratio, double Chance)> Changed, List<(ItemCatalog.BaseType Type, double Chance)> Owned);
 
     /// <summary>The weight the added currency is registered with: too small to show anywhere the kill's factors do not apply.</summary>
     const double AddedWeight = 1e-6;
@@ -280,9 +281,11 @@ public sealed class VaalforgedDropMod : IMod
         // What the server picks a currency drop from at this level, and how much of it each currency is.
         var pool = table.Where(t => t.Value.DropLevel <= level).ToDictionary(t => t.Key, t => t.Value.Weight * factors.GetValueOrDefault(t.Key, 1), StringComparer.Ordinal);
         double total = pool.Values.Sum();
-        var changed = listed.Where(e => defaults[e.Value.Id] > 0 && e.Weight != defaults[e.Value.Id])
+        var changed = listed.Where(e => defaults[e.Value.Id] > 0 && e.Weight != defaults[e.Value.Id] && !DropSources.OwnedCurrency.Contains(e.Value.Id))
             .Select(e => (e.Value, e.Weight / defaults[e.Value.Id], total > 0 ? pool.GetValueOrDefault(e.Value.Id) / total : 0)).ToList();
-        return new(factors, [.. pool.Keys], changed);
+        var owned = listed.Where(e => DropSources.OwnedCurrency.Contains(e.Value.Id) && defaults[e.Value.Id] > 0)
+            .Select(e => (e.Value, total > 0 ? pool.GetValueOrDefault(e.Value.Id) / total * e.Weight / defaults[e.Value.Id] : 0)).ToList();
+        return new(factors, [.. pool.Keys], changed, owned);
     }
 
     /// <summary>Makes each currency set away from its default that much rarer or more common, the others as they are: a
@@ -301,6 +304,19 @@ public sealed class VaalforgedDropMod : IMod
                         drops.Add(new(ItemCatalog.Create(type) with { ItemLevel = itemLevel }, type));
     }
 
+    /// <summary>A currency the server also drops on its own, apart from the currency pick (Reflecting Mist, one of its
+    /// global rare drops): every one the kill made is taken away, and each currency drop of the pick then comes with
+    /// one at the chance the mod gives it, so its chance is the mod's alone.</summary>
+    static void Own(List<ItemDrops.Drop> drops, Func<ItemDrops.Drop, bool> mine, CurrencyLevel currency, byte itemLevel, Random rng)
+    {
+        if (currency.Owned.Count == 0) return;
+        foreach (var (type, _) in currency.Owned) drops.RemoveAll(d => d.Type.Hash == type.Hash && mine(d));
+        int pool = drops.Count(d => currency.Pool.Contains(d.Type.Id) && mine(d));
+        foreach (var (type, chance) in currency.Owned)
+            for (int i = 0; i < pool; i++)
+                if (rng.NextDouble() < chance) drops.Add(new(ItemCatalog.Create(type) with { ItemLevel = itemLevel }, type));
+    }
+
     void OnKillDrops(DropRoll roll, List<ItemDrops.Drop> drops, bool maps, CurrencyLevel currency)
     {
         string monster = roll.Monster.VarietyId;
@@ -308,6 +324,7 @@ public sealed class VaalforgedDropMod : IMod
         // What another mod or league adds to the kill on purpose stays as it is.
         bool Mine(ItemDrops.Drop d) => !roll.Made.Any(m => ReferenceEquals(m, d.Item)) && !roll.Stacks.Any(s => s.Item == d.Type.Id || s.Item == d.Type.Name)
             && !roll.Items.Any(n => n == d.Type.Id || n == d.Type.Name);
+        Own(drops, Mine, currency, (byte)Math.Clamp(roll.Monster.Level, 1, 100), rng);
         Correct(drops, Mine, currency.Changed, drops.Count(d => currency.Pool.Contains(d.Type.Id) && Mine(d)),
             (byte)Math.Clamp(roll.Monster.Level, 1, 100), rng);
         OnKillItems(roll, drops, rng);
