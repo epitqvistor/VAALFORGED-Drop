@@ -164,3 +164,30 @@ public class ChanceTextTests
     [InlineData(0.000033, "0.000033%")]
     public void ChanceText_ThreeSignificantDigits(double value, string shown) => Assert.Equal(shown, DropEditor.ChanceText(value));
 }
+
+/// <summary>Review fixes: sorting follows the Chance column; a header is never the selected row.</summary>
+public class DropEditorReviewTests
+{
+    [Fact]
+    public void SortByChance_ScarabsOfOneTypeFromTwoTiers_FollowTheirChance()
+    {
+        var editor = new DropEditor();
+        // Ritual Scarab A: tier 90 %, weight 10 of 10 -> 90 %. Ritual Scarab B: tier 10 %, weight 50 of 50 -> 10 %.
+        editor.Load([new("scarabs", "Common", "Common", 90, 90), new("scarabs", "Rare", "Rare", 10, 10),
+            new(DropEditor.ScarabWeights, "A", "Ritual Scarab of A", 10, 10, "Common"),
+            new(DropEditor.ScarabWeights, "B", "Ritual Scarab of B", 50, 50, "Rare")]);
+        editor.SelectGroup(Array.FindIndex(DropEditor.Groups, g => g.Id == "scarabs"));
+        editor.Select(editor.Visible.First(e => e.Key == "#Ritual"));   // open the type
+        editor.Sort(DropEditor.SortColumn.Chance);                       // highest first
+        Assert.Equal(["A", "B"], editor.Visible.Where(e => e.Group == DropEditor.ScarabWeights).Select(e => e.Key));
+    }
+
+    [Fact]
+    public void Load_WithEverySectionClosed_SelectsNoHeader()
+    {
+        var editor = new DropEditor();
+        editor.SelectGroup(Array.FindIndex(DropEditor.Groups, g => g.Id == "cardWeights"));
+        editor.Load([new(DropEditor.CardWeights, "Doctor", "The Doctor", 1, 1, "T0")]);
+        Assert.True(editor.Selected is null || !DropEditor.IsHeader(editor.Selected));
+    }
+}

@@ -268,7 +268,7 @@ internal sealed class DropTab(IClientContext context)
         ShowSelected(group);
         ShowGives();
 
-        bool idle = _saving is null && !_loading, unlocked = _canEdit && _free && idle, edit = unlocked && _editor.Selected is not null;
+        bool idle = _saving is null && !_loading, unlocked = _canEdit && _free && idle, edit = unlocked && _editor.Selected is { } picked && !DropEditor.IsHeader(picked);
         foreach (string name in new[] { "div10", "div2", "minus", "plus", "mul2", "mul10", "zero", "default", "paste" }) Enable(name, edit);
         Enable("reset_all", unlocked && _editor.Loaded);
         if (_buttons.TryGetValue("reset_all", out var reset) && reset.Caption is { } resetCaption)

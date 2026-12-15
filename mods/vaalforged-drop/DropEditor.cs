@@ -114,7 +114,9 @@ public sealed class DropEditor
     void Reorder()
     {
         _rank.Clear();
-        foreach (var e in _entries) _rank[(e.Group, e.Key)] = SortedBy == SortColumn.Default ? e.Default : Value(e);
+        // By what the columns show: for scarabs and cards their chance, not the raw weight (a type mixes tiers).
+        foreach (var e in _entries)
+            _rank[(e.Group, e.Key)] = SortedBy == SortColumn.Default ? DefaultChance(e) ?? e.Default : Chance(e) ?? Value(e);
     }
 
     /// <summary>Takes the server's values; changes not saved yet stay.</summary>
@@ -125,7 +127,7 @@ public sealed class DropEditor
             if (entries.FirstOrDefault(e => (e.Group, e.Key) == key) is not { } e || e.Value == _pending[key]) _pending.Remove(key);
         Reorder();
         if (Selected is { } old) Selected = entries.FirstOrDefault(e => e.Group == old.Group && e.Key == old.Key);
-        Selected ??= Visible.FirstOrDefault();
+        Selected ??= Visible.FirstOrDefault(e => !IsHeader(e));
     }
 
     public void SelectGroup(int index)
