@@ -20,6 +20,10 @@ static class DropSources
         ["Metadata/Items/Currency/CurrencyDuplicateShattered"] = 68,
     };
     public const string ScryingOrb = "Metadata/Items/Currency/CurrencyScryingOrb";
+
+    /// <summary>Added currency the server also drops from monsters on its own (world.db drop_currency_sources, GlobalRare),
+    /// about one in 2,000 currency drops for Reflecting Mist: the mod takes those away and gives it its own chance.</summary>
+    public static readonly HashSet<string> OwnedCurrency = new(StringComparer.Ordinal) { "Metadata/Items/Currency/ReflectiveMist" };
     public const string StackedDeck = "Metadata/Items/DivinationCards/DivinationCardDeck";
 
     static string[] Conqueror(string id, string first) =>
