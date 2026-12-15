@@ -1,5 +1,22 @@
 # Changelog — Vaalforged Drop
 
+## [0.14.0] - 2026-12-15
+
+### Changed
+- The in-game tab matches All The Commands 2.1: black and red, white text, red for what is picked.
+- Layout C: the group is picked from a list above the table (with how many changes each holds), and Loot is a
+  `Vaalforged | Free` switch on the same row. The table has the whole width left of the right panel.
+- The table shows **Chance | Default | Odds**, each in its own column. Default is always filled. A value you changed
+  is gold with + or - against its default; one that moved because of another change (a scarab whose tier you lowered)
+  shows a muted + or -.
+- Scarabs and cards: Chance means the same on every row, the share of all scarab (or card) drops: a tier's share, a
+  type's total, one scarab's tier share times its weight share. Selecting a scarab still edits its weight.
+- Numbered pages (`< 1 2 3 ... >`) under the table; opening a type moves rows to later pages, nothing is cut off.
+- The right panel: six buttons in one row, and "What this gives": the scarabs or cards of the tier or type you click,
+  with their chance and odds, 8 a page with its own pages.
+- Save changes shows how many changes it saves; Reset is "Reset all"; the window's bar says the group and how many
+  changes are not saved.
+
 ## [0.13.1] - 2026-12-15
 
 ### Changed

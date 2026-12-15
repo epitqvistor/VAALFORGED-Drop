@@ -72,6 +72,7 @@ public sealed class DropEditor
     public DropEntry? Selected { get; private set; }
     public bool Loaded => _entries.Length > 0;
     public int PendingCount => _pending.Count;
+    public IReadOnlyList<DropEntry> Entries => _entries;
     public Group Current => Groups[GroupIndex];
     public SortColumn SortedBy { get; private set; }
     public bool LowestFirst { get; private set; }
@@ -158,6 +159,7 @@ public sealed class DropEditor
         return name.IndexOf(" Scarab", StringComparison.Ordinal) is > 0 and var at ? name[..at] : OtherSection;
     }
     public int Pages(int rows) => Math.Max(1, (Visible.Count + rows - 1) / rows);
+    public void GoTo(int page, int rows) => Page = Math.Clamp(page, 0, Pages(rows) - 1);
     public void Turn(int by, int rows) => Page = Math.Clamp(Page + by, 0, Pages(rows) - 1);
     public DropEntry? Row(int row, int rows) => row >= 0 && row < rows ? Visible.ElementAtOrDefault(Page * rows + row) : null;
     public void Select(DropEntry entry)
@@ -222,22 +224,84 @@ public sealed class DropEditor
 
     /// <summary>The chance that a scarab or card that drops is this one (or, for a section, one of these): its tier's share
     /// of the tiers times its share of its tier. Null for anything else.</summary>
-    public double? ScarabChance(DropEntry e)
+    public double? ScarabChance(DropEntry e) => ScarabChance(e, Value);
+
+    double? ScarabChance(DropEntry e, Func<DropEntry, double> value)
     {
         if (IsHeader(e))
         {
-            string group = e.Group == "scarabs" ? ScarabWeights : e.Group;
+            string group = WeightsOf(e.Group);
             return e.Key == "#" + TierSection || group is not (ScarabWeights or CardWeights) ? null
-                : _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]).Sum(x => ScarabChance(x) ?? 0);
+                : _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]).Sum(x => ScarabChance(x, value) ?? 0);
         }
         if (!IsWeight(e)) return null;
-        var weights = _entries.Where(x => x.Group == e.Group && x.Pool == e.Pool).Sum(Value);
+        var weights = _entries.Where(x => x.Group == e.Group && x.Pool == e.Pool).Sum(value);
         if (weights <= 0) return 0;
         var tiers = _entries.Where(x => x.Group == TiersOf(e.Group)).ToList();
-        double total = tiers.Sum(Value);
+        double total = tiers.Sum(value);
         // Without its tier (an older server): its share of all of them.
-        double tier = e.Pool is null ? 1 : total <= 0 ? 0 : tiers.Where(t => t.Key == e.Pool).Sum(Value) / total;
-        return tier * Value(e) / weights;
+        double tier = e.Pool is null ? 1 : total <= 0 ? 0 : tiers.Where(t => t.Key == e.Pool).Sum(value) / total;
+        return tier * value(e) / weights;
+    }
+
+    /// <summary>The weight group whose tiers a group holds ("scarabs" -> scarab weights), or the group itself.</summary>
+    static string WeightsOf(string group) => group switch { "scarabs" => ScarabWeights, "cardTiers" => CardWeights, _ => group };
+
+    /// <summary>What the Chance column shows, in percent. For scarabs and cards it is the same on every row: the share
+    /// of all of them that drop (a tier's share; a type's or one scarab's chance). Elsewhere the value itself.</summary>
+    public double? Chance(DropEntry e) => ChanceOf(e, Value);
+
+    /// <summary><see cref="Chance"/> with every value at its default.</summary>
+    public double? DefaultChance(DropEntry e) => ChanceOf(e, x => x.Default);
+
+    double? ChanceOf(DropEntry e, Func<DropEntry, double> value)
+    {
+        if (ScarabChance(e, value) is { } share) return share * 100;
+        if (IsHeader(e)) return null;
+        if (e.Group is "scarabs" or "cardTiers")
+        {
+            double total = _entries.Where(x => x.Group == e.Group).Sum(value);
+            return total <= 0 ? 0 : value(e) / total * 100;
+        }
+        return value(e);
+    }
+
+    /// <summary>+1 when the chance is above its default, -1 below, 0 the same (or no chance).</summary>
+    public int Trend(DropEntry e)
+    {
+        if (Chance(e) is not { } now || DefaultChance(e) is not { } then) return 0;
+        double gap = now - then;
+        return Math.Abs(gap) <= 1e-9 * Math.Max(1, Math.Abs(then)) ? 0 : Math.Sign(gap);
+    }
+
+    /// <summary>Changes not saved yet in a group (Scarabs counts the scarabs' weights too).</summary>
+    public int ChangedIn(int groupIndex) =>
+        groupIndex < 0 || groupIndex >= Groups.Length ? 0 : _pending.Keys.Count(k => GroupOf(k.Item1) == Groups[groupIndex].Id);
+
+    /// <summary>The scarabs or cards a tier row or a type's header stands for, highest chance first; nothing for others.</summary>
+    public IReadOnlyList<DropEntry> Gives(DropEntry e)
+    {
+        IEnumerable<DropEntry> found;
+        if (IsHeader(e))
+        {
+            if (e.Key == "#" + TierSection) return [];
+            string group = WeightsOf(e.Group);
+            found = _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]);
+        }
+        else if (e.Group is "scarabs" or "cardTiers")
+            found = _entries.Where(x => x.Group == WeightsOf(e.Group) && x.Pool == e.Key);
+        else return [];
+        return [.. found.OrderByDescending(x => ScarabChance(x) ?? 0)];
+    }
+
+    /// <summary>A computed chance, short: three significant digits (two at most after a whole number), no exponent.</summary>
+    public static string ChanceText(double v)
+    {
+        if (v <= 0 || !double.IsFinite(v)) return "0%";
+        int decimals = Math.Clamp(2 - (int)Math.Floor(Math.Log10(v)), 0, 8);
+        if (v >= 1) decimals = Math.Min(decimals, 2);
+        double rounded = Math.Round(v, decimals, MidpointRounding.AwayFromZero);
+        return rounded.ToString("0." + new string('#', Math.Max(decimals, 1)), CultureInfo.InvariantCulture) + "%";
     }
 
     public static string Percent(double v) => v.ToString("0.##############", CultureInfo.InvariantCulture) + "%";
@@ -248,4 +312,45 @@ public sealed class DropEditor
         && v >= 0 ? v : null;
 
     static double Round(double v) => v == 0 ? 0 : double.Parse(v.ToString("G4", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+}
+
+/// <summary>One button of a numbered pager: a page (1-based), or a gap ("...") where pages are skipped.</summary>
+public readonly record struct PageSlot(int Page, bool Gap);
+
+/// <summary>Which page numbers a pager with a fixed number of buttons shows (as All The Commands' PageStrip): the first,
+/// the last, the current page and its neighbours, and a gap wherever pages are skipped. One page: no pager.</summary>
+public static class DropPages
+{
+    public static IReadOnlyList<PageSlot> Slots(int page, int pages, int buttons)
+    {
+        if (pages <= 1) return [];
+        page = Math.Clamp(page, 1, pages);
+        if (pages <= buttons || buttons < 5) return [.. Enumerable.Range(1, Math.Min(pages, Math.Max(buttons, 1))).Select(Number)];
+        var slots = new List<PageSlot>(buttons);
+        if (page <= buttons - 3)
+        {
+            slots.AddRange(Enumerable.Range(1, buttons - 2).Select(Number));
+            slots.Add(Gap);
+            slots.Add(Number(pages));
+        }
+        else if (page >= pages - (buttons - 4))
+        {
+            slots.Add(Number(1));
+            slots.Add(Gap);
+            slots.AddRange(Enumerable.Range(pages - (buttons - 3), buttons - 2).Select(Number));
+        }
+        else
+        {
+            int around = (buttons - 5) / 2;
+            slots.Add(Number(1));
+            slots.Add(Gap);
+            slots.AddRange(Enumerable.Range(page - around, 2 * around + 1).Select(Number));
+            slots.Add(Gap);
+            slots.Add(Number(pages));
+        }
+        return slots;
+    }
+
+    static PageSlot Number(int page) => new(page, false);
+    static readonly PageSlot Gap = new(0, true);
 }
