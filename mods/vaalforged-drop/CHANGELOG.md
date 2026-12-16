@@ -1,5 +1,11 @@
 # Changelog — Vaalforged Drop
 
+## [0.15.2] - 2026-12-16
+
+### Fixed
+- Borders and thin lines of the tab are no longer missing a side: they were one unit thick, which is less than a pixel at
+  most resolutions. They are two now.
+
 ## [0.15.1] - 2026-12-16
 
 ### Fixed
