@@ -187,10 +187,9 @@ internal sealed partial class DropTab(IClientContext context)
     void OnRow(int row)
     {
         if (_editor.Row(row, _rows.Count) is not { } e || DropEditor.IsCaption(e)) return;
-        _editor.Select(e);
+        _editor.Click(row, _rows.Count);
         // A scarab or card keeps the list of its tier or type; a tier or type shows its own.
         if (_editor.Gives(e).Count > 0) (_givesFor, _givesPage) = (e, 0);
-        _editor.GoTo(_editor.Page, _rows.Count); // closing a type can leave fewer pages
     }
 
     void Save()
@@ -271,7 +270,7 @@ internal sealed partial class DropTab(IClientContext context)
         _editor.GoTo(_editor.Page, Math.Max(1, _rows.Count));
         _top = _editor.TopChances();
         for (int i = 0; i < _rows.Count; i++) ShowRow(_rows[i], _editor.Row(i, _rows.Count), i % 2 == 1);
-        ShowPager(_pager, _pageSlots, _editor.Page, _editor.Pages(Math.Max(1, _rows.Count)), _sizes.ListWidth, _sizes.PanelHeight);
+        ShowPager(_pager, _pageSlots, _editor.Page, _editor.Pages(Math.Max(1, _rows.Count)), _sizes.ListWidth, _sizes.PanelHeight, _editor.CanTurnBack);
         ShowSelected(group);
         ShowGives();
         ShowPresets();
@@ -488,15 +487,17 @@ internal sealed partial class DropTab(IClientContext context)
     }
 
     /// <summary>Numbered pages, centred: hidden when everything fits one page; the current page red, a gap "...".</summary>
-    static void ShowPager(Pager? pager, List<PageSlot> slots, int page, int pages, float panel, float panelHeight)
+    static void ShowPager(Pager? pager, List<PageSlot> slots, int page, int pages, float panel, float panelHeight, bool more = false)
     {
         if (pager is null) return;
         slots.Clear();
         slots.AddRange(DropPages.Slots(page + 1, pages, PageButtons));
+        bool back = page > 0 || more; // more: rows of this page are off its top
+        if (slots.Count == 0 && back) slots.Add(new(1, false));
         bool shown = slots.Count > 0;
         foreach (var arrow in new[] { pager.Prev, pager.Next })
             if (arrow.Button is { } b) b.Visible = shown;
-        if (pager.Prev.Button is { } prev) prev.Enabled = page > 0;
+        if (pager.Prev.Button is { } prev) prev.Enabled = back;
         if (pager.Next.Button is { } next) next.Enabled = page < pages - 1;
         // Only the buttons in use, centred: previous, the pages, next.
         void At(Btn b, int index) => Place(b.Button, DropLayout.PagerLeft(index, slots.Count + 2, panel), panelHeight - DropLayout.PagerFoot,
@@ -504,7 +505,7 @@ internal sealed partial class DropTab(IClientContext context)
         At(pager.Prev, 0);
         for (int i = 0; i < slots.Count; i++) At(pager.Pages[i], i + 1);
         At(pager.Next, slots.Count + 1);
-        Colour(pager.Prev.Caption, page > 0 ? Text : Disabled);
+        Colour(pager.Prev.Caption, back ? Text : Disabled);
         Colour(pager.Next.Caption, page < pages - 1 ? Text : Disabled);
         for (int i = 0; i < pager.Pages.Length; i++)
         {

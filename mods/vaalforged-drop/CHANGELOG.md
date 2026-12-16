@@ -1,5 +1,11 @@
 # Changelog — Vaalforged Drop
 
+## [0.18.0] - 2026-12-16
+
+### Changed
+- A type opens on the page it is on. Where its scarabs or cards do not fit under it, the page moves up to show them; the
+  back arrow shows the rows above again, and closing the type puts the page as it was.
+
 ## [0.17.2] - 2026-12-16
 
 ### Fixed

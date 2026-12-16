@@ -211,6 +211,64 @@ public class DropEditorChanceTests
         editor.GoTo(-3, rows: 2);
         Assert.Equal(0, editor.Page);
     }
+
+    static string[] Shown(DropEditor editor, int rows) =>
+        [.. Enumerable.Range(0, rows).Select(i => editor.Row(i, rows)).OfType<DropEntry>().Select(e => e.Key)];
+
+    static void Click(DropEditor editor, string key, int rows) =>
+        editor.Click(Array.IndexOf(Shown(editor, rows), key), rows);
+
+    /// <summary>Opened at the foot of a page, a type had its scarabs on the next one.</summary>
+    [Fact]
+    public void ATypeOpenedAtTheFootOfAPage_IsWholeOnThatPage()
+    {
+        var editor = Editor();
+        int rows = editor.Visible.Count; // the last type is the last row of page 1
+        string[] before = Shown(editor, rows);
+        Click(editor, before[^1], rows);
+        Assert.Equal(0, editor.Page);
+        string[] after = Shown(editor, rows);
+        Assert.Equal(before[2..], after[..^2]); // up by its two scarabs, no more
+        Assert.Equal(1, editor.Pages(rows));
+
+        // Back shows the rows that went off the top, and closing puts the page as it was.
+        Assert.True(editor.CanTurnBack);
+        editor.Turn(-1, rows);
+        Assert.Equal((0, before[0]), (editor.Page, Shown(editor, rows)[0]));
+        Assert.False(editor.CanTurnBack);
+        Assert.Equal(2, editor.Pages(rows));
+        Click(editor, before[^1], rows);
+        Assert.Equal(before, Shown(editor, rows));
+    }
+
+    [Fact]
+    public void ATypeWithRoomUnderIt_MovesNothing()
+    {
+        var editor = Editor();
+        int rows = editor.Visible.Count + 2;
+        string[] before = Shown(editor, rows);
+        Click(editor, before[^1], rows);
+        Assert.Equal(before, Shown(editor, rows)[..^2]);
+        Assert.False(editor.CanTurnBack);
+    }
+
+    /// <summary>One taller than the page starts at its top, and goes on over the next pages with nothing left out.</summary>
+    [Fact]
+    public void ATypeTallerThanAPage_StartsAtItsTopAndGoesOn()
+    {
+        var editor = Editor([.. Enumerable.Range(0, 20).Select(i => Scarab($"Abyss Scarab of {i:00}", "Rare", 1, 1))]);
+        int rows = editor.Visible.Count;
+        string type = Shown(editor, rows).First(k => k.StartsWith("#Abyss"));
+        Click(editor, type, rows);
+        Assert.Equal((0, type), (editor.Page, Shown(editor, rows)[0]));
+        var seen = new List<string>();
+        for (int p = 0; p < editor.Pages(rows); p++) { editor.GoTo(p, rows); seen.AddRange(Shown(editor, rows)); }
+        Assert.Equal(22, seen.Count(k => k.StartsWith("Abyss")));
+        Assert.Equal(seen.Count, seen.Distinct().Count());
+        // The page before it, or another group, is as always.
+        editor.SelectGroup(editor.GroupIndex);
+        Assert.False(editor.CanTurnBack);
+    }
 }
 
 public class DropPagesTests
