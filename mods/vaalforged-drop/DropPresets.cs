@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace Vaalytics.Mods.VaalforgedDrop;
 
@@ -15,7 +16,7 @@ public sealed record PresetInfo(string Name, string Author, int Changes, string?
 public sealed class DropPresets(string folder)
 {
     public const int MaxName = 32, MaxListed = 200;
-    const int MaxBytes = 256 * 1024;
+    const int MaxBytes = 256 * 1024, MaxListBytes = 56 * 1024;
     readonly Lock _files = new();
 
     /// <summary>What a name may have besides letters and digits; none of it means anything in a path.</summary>
@@ -35,14 +36,16 @@ public sealed class DropPresets(string folder)
         return Reserved.Contains(name) ? "" : name;
     }
 
+    /// <summary>The presets by name, as many as one 64 KB message to the tab can carry.</summary>
     public PresetInfo[] List()
     {
+        int bytes = 0;
         lock (_files)
             return [.. Files().OrderBy(Path.GetFileNameWithoutExtension, StringComparer.OrdinalIgnoreCase).Take(MaxListed).Select(file =>
             {
                 var read = Read(file);
                 return new PresetInfo(Path.GetFileNameWithoutExtension(file), read.Author, read.Values.Length, read.Error);
-            })];
+            }).TakeWhile(p => (bytes += JsonSerializer.SerializeToUtf8Bytes(p).Length + 1) <= MaxListBytes)];
     }
 
     /// <summary>Writes a preset; gives why not when it did not.</summary>

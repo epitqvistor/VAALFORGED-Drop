@@ -105,6 +105,20 @@ public sealed class DropPresetsTests : IDisposable
         Assert.NotNull(_presets.Load("Bad").Error);
     }
 
+    /// <summary>The list goes in one message, which carries 64 KB; over that the tab got no answer at all. JSON writes a
+    /// letter outside ASCII as six bytes.</summary>
+    [Fact]
+    public void AFullList_FitsInOneMessage()
+    {
+        Directory.CreateDirectory(_folder);
+        string author = new('\u0416', DropPresets.MaxName);
+        for (int i = 0; i < DropPresets.MaxListed; i++)
+            File.WriteAllText(Path.Combine(_folder, $"{i:000}{new string('\u0416', 60)}.txt"), $"author = {author}\n[scarabs]\nCommon = 4");
+        var list = _presets.List();
+        Assert.InRange(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(list).Length, 40_000, 60_000);
+        Assert.StartsWith("000", list[0].Name);
+    }
+
     /// <summary>A preset says everything: what it does not name goes back to its default.</summary>
     [Fact]
     public void UsedInTheEditor_ItReplacesWhatWasThere()

@@ -1,5 +1,11 @@
 # Changelog — Vaalforged Drop
 
+## [0.17.2] - 2026-12-16
+
+### Fixed
+- Player presets: a long list of presets with long names in other alphabets no longer gets too big to send, which left the
+  window without an answer.
+
 ## [0.17.1] - 2026-12-16
 
 ### Fixed
