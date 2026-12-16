@@ -34,9 +34,10 @@ public class DropLayoutTests
     public void Layout_HasEveryControlTheCodeLooksFor(string kind)
     {
         string[] ids = Ids(kind);
-        string[] wanted = ["category_host", "category_count", "list_title", "list_hint", "item_title", "help_1", "help_2",
-            "item_caption", "item_value", "item_default", "item_odds", "status_value", "row_0_button", "row_0_name",
-            "row_0_chance", "row_0_trend", "row_0_default", "row_0_odds", "page_prev_button", "page_next_button",
+        string[] wanted = ["pick_button", "pick_value", "pick_dot", "pick_count", "pick_popup", "list_title", "list_hint", "item_title", "help",
+            "item_caption", "item_value", "item_line", "number_box", "number_box_edge", "number_hint", "status_value", "row_0_button", "row_0_name",
+            "row_0_note", "row_0_line", "row_0_closed", "row_0_open", "row_0_up_own", "row_0_down_own", "row_0_up", "row_0_down",
+            "row_0_rule_1", "row_0_rule_2", "row_0_chance", "row_0_default", "row_0_odds", "page_prev_button", "page_next_button",
             "page_0_button", "page_0_label", "page_0_highlight", "mode_default_button", "mode_free_highlight",
             .. new[] { "sort_chance", "sort_default", "sort_odds", "div10", "div2", "minus", "plus", "mul2", "mul10", "paste",
                 "zero", "default", "undo", "reset_all", "save" }.Select(n => n + "_button")];
@@ -65,6 +66,80 @@ public class DropLayoutTests
             }
             else if (l == "end") sizes.Pop();
         }
+    }
+
+    /// <summary>The picker lists every group, under its section.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void Picker_NamesEveryGroup(string kind)
+    {
+        string text = Layout(kind);
+        string Caption(string id)
+        {
+            int at = text.IndexOf($"id = {id};", StringComparison.Ordinal);
+            Assert.True(at >= 0, id);
+            int from = text.IndexOf("text = \"", at, StringComparison.Ordinal) + 8;
+            return text[from..text.IndexOf('"', from)];
+        }
+        Assert.Equal(DropEditor.Groups.Select(g => g.Title), DropEditor.Groups.Select((_, i) => Caption($"pick_{i}_label")));
+        Assert.Equal(DropEditor.Sections, DropEditor.Sections.Select((_, i) => Caption($"pick_head_{i}")));
+    }
+
+    /// <summary>The sizes the code places things with are the layout's own.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void DropLayout_HasTheFilesSizes(string kind)
+    {
+        string[] lines = [.. Layout(kind).Split("\r\n").Select(l => l.Trim())];
+        float[] Of(string id, string what)
+        {
+            int at = Array.IndexOf(lines, $"id = {id};");
+            string line = lines.Skip(at).First(l => l.StartsWith(what + " = ", StringComparison.Ordinal));
+            return [.. line[(what.Length + 3)..^1].Split(',').Select(float.Parse)];
+        }
+        var l = DropLayout.For(kind);
+        Assert.Equal([l.RowWidth, l.RowHeight], Of("row_0_button", "size"));
+        Assert.Equal([l.NameLeft, 0f], Of("row_0_name", "location"));
+        Assert.Equal([l.NameWidth, l.RowHeight], Of("row_0_name", "size"));
+        Assert.Equal([l.ChanceLeft, 0f], Of("row_0_chance", "location"));
+        Assert.Equal([l.ChanceWidth, l.RowHeight], Of("row_0_chance", "size"));
+        Assert.Equal([l.DetailWidth, DropLayout.ValueHeight], [Of("detail_panel", "size")[0], Of("item_value", "size")[1]]);
+        Assert.Equal([DropLayout.Inset, DropLayout.ValueTop], Of("item_value", "location"));
+        Assert.Equal([l.PickWidth, DropLayout.PickHeight], Of("pick_button", "size"));
+        Assert.Equal(l.PanelHeight, Of("detail_panel", "size")[1]);
+        Assert.Equal([DropLayout.PagerEach(l.ListWidth), DropLayout.PagerHeight], Of("page_0_button", "size"));
+        // The Small layout has no room for "What this gives".
+        if (kind != "Small") Assert.Equal(DropLayout.PagerEach(l.DetailWidth), Of("gives_page_prev_button", "size")[0]);
+        Assert.Equal(l.PanelHeight - DropLayout.PagerFoot, Of("page_0_button", "location")[1]);
+        Assert.Equal(l.ListWidth, Of("list_panel", "size")[0]);
+    }
+
+    [Fact]
+    public void Pager_IsCentred()
+    {
+        var l = DropLayout.For("Wide");
+        float first = DropLayout.PagerLeft(0, 6, l.ListWidth), end = DropLayout.PagerLeft(5, 6, l.ListWidth) + DropLayout.PagerEach(l.ListWidth);
+        Assert.Equal(l.ListWidth / 2, (first + end) / 2);
+    }
+
+    [Fact]
+    public void Fit_CutsOnlyWhatDoesNotFit()
+    {
+        Assert.Equal("Abyss Scarab", DropText.Fit("Abyss Scarab", 300f, DropText.Normal));
+        string cut = DropText.Fit("Ambush Scarab of Hidden Compartments", 300f, DropText.Normal);
+        Assert.EndsWith("...", cut);
+        Assert.True(DropText.Width(cut, DropText.Normal) <= 300f);
+    }
+
+    /// <summary>A control has one of the mod's images or a colour, and every image is in mod.json's sprite list.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void Layout_ImagesAreTheModsOwnSprites(string kind)
+    {
+        string manifest = File.ReadAllText(Path.Combine(Root, "mods", "vaalforged-drop", "mod.json"));
+        var names = System.Text.RegularExpressions.Regex.Matches(Layout(kind), "\"(Art/[^\"]+)\"").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.NotEmpty(names);
+        Assert.All(names, n => Assert.Contains($"\"name\": \"{n}\"", manifest));
     }
 
     /// <summary>The black-red look: none of the old gold and brown values is left.</summary>

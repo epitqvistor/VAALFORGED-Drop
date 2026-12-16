@@ -1,5 +1,16 @@
 # Changelog — Vaalforged Drop
 
+## [0.15.0] - 2026-12-16
+
+### Changed
+- The in-game tab is drawn after the approved design: a table with one header line, arrows for what went up or down
+  (gold when you changed it), types that open and close, centred page numbers, a wider panel for the row you edit.
+- **What drops** opens a list of all 16 groups under their sections, with how many changes each holds.
+- The tiers of scarabs and cards are always shown, under "Tier chances"; the types follow under "Types".
+- Type a number straight into the box; it counts as you type. This needs All The Commands 2.5.0. With an older one
+  the box is replaced by "Paste a copied number".
+- The tab has its own images (`client-assets/Art`), so it needs LECE 1.6.11. The drops themselves need no LECE.
+
 ## [0.14.0] - 2026-12-15
 
 ### Changed

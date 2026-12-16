@@ -67,8 +67,8 @@ The exact numbers are in the [mod's own README](mods/vaalforged-drop/README.md).
 | | Version | |
 |---|---|---|
 | [LocalExile](https://github.com/LocalExile/LocalExile) | 0.7.3-beta | required |
-| [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later | optional, for the tab |
-| [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) | 1.5.0 or later | optional, for the tab |
+| [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later (2.5.0 to type numbers) | optional, for the tab |
+| [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) | 1.6.11 or later | optional, for the tab |
 
 Saving changes in the tab needs the `/item` chat command on that server.
 

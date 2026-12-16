@@ -39,8 +39,64 @@ public class DropEditorChanceTests
     }
 
     [Fact]
-    public void TierSectionHeader_HasNoChance() =>
-        Assert.Null(Editor().Chance(new DropEntry("scarabs", "#Tier chances", "Tier chances", 0, 0)));
+    public void Caption_HasNoChance() => Assert.Null(Editor().Chance(Editor().Visible[0]));
+
+    [Fact]
+    public void Scarabs_TiersUnderACaption_ThenTheTypesUnderTheirs()
+    {
+        var editor = Editor();
+        Assert.Equal(["Tier chances", "Common", "Rare", "Types", "Abyss (2)", "Ambush (2)"], editor.Visible.Select(e => e.Label));
+        Assert.Equal([RowKind.Caption, RowKind.Plain, RowKind.Plain, RowKind.Caption, RowKind.Type, RowKind.Type],
+            editor.Visible.Select(DropEditor.KindOf));
+        Assert.Equal("total 100%", editor.Note(editor.Visible[0]));
+        Assert.Equal("2 types - scarabs of the type, all tiers", editor.Note(editor.Visible[3]));
+    }
+
+    [Fact]
+    public void Type_OpensAndCloses_ACaptionDoesNothing()
+    {
+        var editor = Editor();
+        var ambush = editor.Visible.First(e => e.Key == "#Ambush");
+        Assert.False(editor.IsOpen(ambush));
+        editor.Select(ambush);
+        Assert.True(editor.IsOpen(ambush));
+        Assert.Equal(2, editor.Visible.Count(e => DropEditor.KindOf(e) == RowKind.Child));
+        editor.Select(ambush);
+        editor.Select(editor.Visible[0]);
+        Assert.Equal(6, editor.Visible.Count);
+        Assert.Equal("Common", editor.Selected!.Key);
+    }
+
+    /// <summary>"Ambush (5)" opens to exactly five rows, whatever their tiers.</summary>
+    [Fact]
+    public void Type_NumberInItsName_IsHowManyRowsItOpensTo()
+    {
+        var editor = Editor(Scarab("Ambush Scarab of Hidden Compartments", "Rare", 5, 5), Scarab("Ambush Scarab of Containment", "Rare", 0, 5),
+            Scarab("Ambush Scarab of Discernment", "Common", 5, 5));
+        var ambush = editor.Visible.First(e => e.Key == "#Ambush");
+        Assert.Equal("Ambush (5)", ambush.Label);
+        editor.Select(ambush);
+        Assert.Equal(5, editor.Visible.Count(e => DropEditor.KindOf(e) == RowKind.Child));
+    }
+
+    [Fact]
+    public void Groups_AreInTheFiveSectionsOfThePicker()
+    {
+        Assert.Equal([("Currency", 7), ("Endgame", 3), ("Items", 3), ("Cards", 2), ("Global", 1)],
+            DropEditor.Sections.Select(s => (s, DropEditor.Groups.Count(g => g.Section == s))));
+    }
+
+    [Theory]
+    [InlineData(55, "55")]
+    [InlineData(0.05, "0.05")]
+    public void NumberText_IsWhatTheBoxHolds_AndParsesBack(double value, string text)
+    {
+        var editor = Editor();
+        var common = Find(editor, "Common");
+        editor.Set(common, value);
+        Assert.Equal(text, editor.NumberText(common));
+        Assert.Equal(value, DropEditor.Parse(text));
+    }
 
     [Fact]
     public void DefaultChance_UsesDefaults_WhileChanceUsesChanges()
