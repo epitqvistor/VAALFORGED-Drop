@@ -18,7 +18,8 @@ internal sealed class DropTab(IClientContext context)
     sealed record Btn(IButton? Button, ILabel? Caption, IUiControl? Highlight, string Colour);
     sealed record Row(Btn Button, ILabel? Name, ILabel? Note, ILabel? Chance, ILabel? Default, ILabel? Odds,
         IUiControl? Stripe, IUiControl? Line, IUiControl?[] Rules, IUiControl? Closed, IUiControl? Open,
-        IUiControl? UpOwn, IUiControl? DownOwn, IUiControl? Up, IUiControl? Down);
+        IUiControl? UpOwn, IUiControl? DownOwn, IUiControl? Up, IUiControl? Down,
+        IUiControl? Band, IUiControl? Nest, IUiControl? Rail, IUiControl? Track, IUiControl? Meter);
     sealed record GivesRow(IUiControl? Root, ILabel? Name, ILabel? Chance, ILabel? Odds);
     sealed record Pager(Btn Prev, Btn Next, Btn[] Pages);
 
@@ -63,7 +64,8 @@ internal sealed class DropTab(IClientContext context)
             int row = i;
             _rows.Add(new(Wire($"row_{i}", () => OnRow(row)), l.Find<ILabel>($"row_{i}_name"), l.Find<ILabel>($"row_{i}_note"), l.Find<ILabel>($"row_{i}_chance"),
                 l.Find<ILabel>($"row_{i}_default"), l.Find<ILabel>($"row_{i}_odds"), Part("stripe"), Part("line"),
-                [Part("rule_1"), Part("rule_2")], Part("closed"), Part("open"), Part("up_own"), Part("down_own"), Part("up"), Part("down")));
+                [Part("rule_1"), Part("rule_2")], Part("closed"), Part("open"), Part("up_own"), Part("down_own"), Part("up"), Part("down"),
+                Part("band"), Part("nest"), Part("rail"), Part("track"), Part("meter")));
             IUiControl? Part(string name) => l.Find<IUiControl>($"row_{row}_{name}");
         }
         for (int i = 0; l.Find<ILabel>($"gives_{i}_name") is not null; i++)
@@ -264,6 +266,7 @@ internal sealed class DropTab(IClientContext context)
         PickSort("sort_odds", DropEditor.SortColumn.Odds);
 
         _editor.GoTo(_editor.Page, Math.Max(1, _rows.Count));
+        _top = _editor.TopChances();
         for (int i = 0; i < _rows.Count; i++) ShowRow(_rows[i], _editor.Row(i, _rows.Count), i % 2 == 1);
         ShowPager(_pager, _pageSlots, _editor.Page, _editor.Pages(Math.Max(1, _rows.Count)), _sizes.ListWidth, _sizes.PanelHeight);
         ShowSelected(group);
@@ -295,19 +298,24 @@ internal sealed class DropTab(IClientContext context)
         if (line != _atcStatus) AtcTabs.Status(_atcStatus = line);
     }
 
+    (double Types, double Plain) _top;
+
     void ShowRow(Row r, DropEntry? e, bool odd)
     {
         if (r.Button.Button is { } button) button.Visible = e is not null;
         if (e is null) return;
         RowKind kind = DropEditor.KindOf(e);
-        bool caption = kind == RowKind.Caption, own = _editor.Changed(e);
+        bool caption = kind == RowKind.Caption, type = kind == RowKind.Type, child = kind == RowKind.Child, own = _editor.Changed(e);
         int trend = _editor.Trend(e);
         Show(r.Button.Highlight, e == _editor.Selected);
-        Show(r.Stripe, odd && !caption);
+        Show(r.Stripe, odd && kind == RowKind.Plain);
+        Show(r.Band, type);
+        Show(r.Nest, child);
+        Show(r.Rail, child);
         foreach (var rule in r.Rules) Show(rule, !caption);
         Show(r.Line, caption);
-        Show(r.Closed, kind == RowKind.Type && !_editor.IsOpen(e));
-        Show(r.Open, kind == RowKind.Type && _editor.IsOpen(e));
+        Show(r.Closed, type && !_editor.IsOpen(e));
+        Show(r.Open, type && _editor.IsOpen(e));
         // Changed by the player: gold. Changed only through another change: white with a muted arrow. Else plain.
         Show(r.UpOwn, trend > 0 && own);
         Show(r.DownOwn, trend < 0 && own);
@@ -315,24 +323,40 @@ internal sealed class DropTab(IClientContext context)
         Show(r.Down, trend < 0 && !own);
 
         float left = _sizes.NameLeftOf(kind), width = _sizes.NameLeft + _sizes.NameWidth - left, high = _sizes.RowHeight;
-        string name = DropText.Fit(e.Label, width, "NormalSC");
-        // A caption is as wide as its text, and its note stands right after it.
-        float named = caption ? Math.Min(width, DropText.Line(name, "NormalSC") + 8f) : width;
+        var (typeName, count) = DropEditor.TypeName(e);
+        string name = DropText.Fit(type ? typeName : e.Label, width - (type ? 150f : 0f), "NormalSC");
+        // A caption or a type is as wide as its text, and its note stands right after it.
+        bool noted = caption || type;
+        float named = noted ? Math.Min(width, DropText.Line(name, "NormalSC") + 8f) : width;
         Place(r.Name, left, 0f, named, high, _sizes.RowWidth, high);
         SetText(r.Name, name);
-        Colour(r.Name, caption ? Heading : kind == RowKind.Child ? TextMuted : Text);
-        Show(r.Note, caption);
-        if (caption)
+        Colour(r.Name, caption ? Heading : child ? TextMuted : Text);
+        Show(r.Note, noted);
+        if (noted)
         {
-            Place(r.Note, left + named, 0f, _sizes.RowWidth - left - named, high, _sizes.RowWidth, high);
-            SetText(r.Note, _editor.Note(e) is { Length: > 0 } note ? "-  " + note : "");
+            Place(r.Note, left + named, 0f, (caption ? _sizes.RowWidth : _sizes.ChanceLeft) - left - named, high, _sizes.RowWidth, high);
+            Colour(r.Note, caption ? TextMuted : Same);
+            if (type) SetText(r.Note, count == 0 ? "" : $"{count} {(e.Group is "cardWeights" or "cardTiers" ? "card" : "scarab")}{(count == 1 ? "" : "s")}");
+            else SetText(r.Note, _editor.Note(e) is { Length: > 0 } note ? "-  " + note : "");
         }
         Place(r.Chance, _sizes.ChanceLeft, 0f, trend == 0 ? _sizes.ChanceWidth : _sizes.ChanceWidthWithArrow, high, _sizes.RowWidth, high);
         SetText(r.Chance, caption ? "" : ChanceShown(e));
-        Colour(r.Chance, own ? Changed : Text);
+        Colour(r.Chance, own ? Changed : child ? TextMuted : Text);
+        ShowMeter(r, e, caption ? 0 : kind == RowKind.Plain ? _top.Plain : _top.Types);
         SetText(r.Default, caption ? "" : DefaultShown(e));
         Colour(r.Default, trend != 0 ? Text : Same);
         SetText(r.Odds, caption ? "" : _editor.Odds(e));
+    }
+
+    /// <summary>The bar under a chance: how it compares with the highest one.</summary>
+    void ShowMeter(Row r, DropEntry e, double top)
+    {
+        float length = top > 0 && _editor.Chance(e) is { } chance ? _sizes.Meter(chance / top) : 0f;
+        Show(r.Track, top > 0);
+        Show(r.Meter, length > 0f);
+        if (length > 0f)
+            Place(r.Meter, _sizes.ChanceLeft + _sizes.ChanceWidth - length, _sizes.RowHeight - DropLayout.MeterFoot, length, DropLayout.MeterHeight,
+                _sizes.RowWidth, _sizes.RowHeight);
     }
 
     /// <summary>The group button ("Endgame > Scarabs", and how many changes it holds) and its list.</summary>

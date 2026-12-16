@@ -103,6 +103,8 @@ public class DropLayoutTests
         Assert.Equal([l.NameWidth, l.RowHeight], Of("row_0_name", "size"));
         Assert.Equal([l.ChanceLeft, 0f], Of("row_0_chance", "location"));
         Assert.Equal([l.ChanceWidth, l.RowHeight], Of("row_0_chance", "size"));
+        Assert.Equal([l.ChanceLeft, l.RowHeight - DropLayout.MeterFoot], Of("row_0_meter", "location"));
+        Assert.Equal([l.ChanceWidth, DropLayout.MeterHeight], Of("row_0_meter", "size"));
         Assert.Equal([l.DetailWidth, DropLayout.ValueHeight], [Of("detail_panel", "size")[0], Of("item_value", "size")[1]]);
         Assert.Equal([DropLayout.Inset, DropLayout.ValueTop], Of("item_value", "location"));
         Assert.Equal([l.PickWidth, DropLayout.PickHeight], Of("pick_button", "size"));
@@ -113,6 +115,33 @@ public class DropLayoutTests
         Assert.Equal(l.PanelHeight - DropLayout.PagerFoot, Of("page_0_button", "location")[1]);
         Assert.Equal(l.ListWidth, Of("list_panel", "size")[0]);
         if (kind != "Small") Assert.Equal(l.GivesNameWidth, Of("gives_0_name", "size")[0]);
+    }
+
+    /// <summary>A type, its scarabs and a plain row start at different places, so a list of them is not one block.</summary>
+    [Fact]
+    public void Names_AreIndentedByKind()
+    {
+        var l = DropLayout.For("Wide");
+        Assert.True(l.NameLeftOf(RowKind.Plain) < l.NameLeftOf(RowKind.Type) && l.NameLeftOf(RowKind.Type) < l.NameLeftOf(RowKind.Child));
+    }
+
+    /// <summary>The longest scarab names fit next to their chance, indented.</summary>
+    [Theory]
+    [InlineData("Wide")]
+    [InlineData("Compact")]
+    public void ScarabNames_FitTheirColumn(string kind)
+    {
+        var l = DropLayout.For(kind);
+        Assert.True(DropText.Line("Ambush Scarab of Hidden Compartments", "NormalSC") <= l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Child));
+    }
+
+    [Fact]
+    public void Meter_IsFullForTheHighestAndSeenForTheLowest()
+    {
+        var l = DropLayout.For("Wide");
+        Assert.Equal(l.ChanceWidth, l.Meter(1));
+        Assert.Equal(2f, l.Meter(0.000001));
+        Assert.Equal(0f, l.Meter(0));
     }
 
     [Fact]
@@ -192,6 +221,7 @@ public class DropLayoutTests
     [InlineData("0.0000951%", "NormalSC", 134f)]
     [InlineData("0.000267%", "NormalSC", 120f)]
     [InlineData("0.000542%", "Normal", 127f)]
+    [InlineData("Summon Skeletons cannot Summon", "Normal", 456f)]
     [InlineData("1 in 4,378,238", "SmallNormalSC", 147f)]
     public void LineWidth_IsWhatTheGameDraws(string text, string font, float measured) =>
         Assert.InRange(DropText.Line(text, font), measured, measured * 1.2f);

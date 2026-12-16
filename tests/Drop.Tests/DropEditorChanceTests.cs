@@ -30,6 +30,24 @@ public class DropEditorChanceTests
         Assert.Equal(75 * 30 / 40.0, editor.Chance(Find(editor, "Ambush Scarab"))!.Value, 6);
     }
 
+    [Theory]
+    [InlineData("Abyss (5)", "Abyss", 5)]
+    [InlineData("Misc. (enemy) (3)", "Misc. (enemy)", 3)]
+    [InlineData("Other", "Other", 0)]
+    public void TypeName_IsApartFromItsCount(string label, string name, int count) =>
+        Assert.Equal((name, count), DropEditor.TypeName(new DropEntry("scarabs", "#x", label, 0, 0)));
+
+    /// <summary>The bars: types are measured against the highest type, tiers against the highest tier.</summary>
+    [Fact]
+    public void TopChances_AreTheHighestTypeAndTier()
+    {
+        var editor = Editor();
+        Assert.Equal(75, editor.TopChances().Types, 6);
+        Assert.Equal(75, editor.TopChances().Plain, 6);
+        editor.SelectGroup(Array.FindIndex(DropEditor.Groups, g => g.Id == "bosses"));
+        Assert.Equal((0, 0), editor.TopChances());
+    }
+
     [Fact]
     public void TypeHeader_ChanceIsTheSumOfItsScarabs()
     {

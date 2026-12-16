@@ -1,5 +1,15 @@
 # Changelog — Vaalforged Drop
 
+## [0.16.0] - 2026-12-16
+
+### Changed
+- The table no longer looks the same from top to bottom. A type is a red band with a red arrow and how many scarabs or
+  cards it has in grey; what it opens is further in, in a black well along a red line.
+- A bar under each chance shows how it compares with the highest one, in the groups whose chances are shares.
+
+### Fixed
+- Names with many wide letters (m, w) are measured right, so they are cut before they break onto a second line.
+
 ## [0.15.2] - 2026-12-16
 
 ### Fixed

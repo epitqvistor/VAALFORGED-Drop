@@ -7,14 +7,14 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     float RowHeight, float PickWidth)
 {
     public const float Inset = 16f, PickHeight = 52f, PagerHeight = 44f, PagerFoot = 58f, PagerGap = 6f, ValueTop = 136f, ValueHeight = 52f;
-    /// <summary>Where a row's name starts, and the name of a type (after its arrow) or of one of its items.</summary>
-    const float Near = 26f, Far = 58f;
+    /// <summary>Where a row's name starts, the name of a type (after its arrow), and of one of its items.</summary>
+    const float Near = 26f, Far = 58f, Nested = 72f;
 
     public static DropLayout For(string kind) => kind switch
     {
         "Wide" => new(2330, 1224, 936, (214, 190, 204), 46, 540),
         "Compact" => new(1890, 1224, 640, (212, 188, 194), 46, 540),
-        _ => new(1390, 756, 460, (190, 166, 190), 34, 460),
+        _ => new(1390, 756, 460, (196, 170, 190), 34, 460),
     };
 
     public float ListWidth => TabWidth - DetailWidth - 14f;
@@ -24,12 +24,16 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     public float GivesNameWidth => DetailWidth - 2 * Inset - (DetailWidth > 800f ? 348f : 324f);
     float ValuesLeft => RowWidth - Columns.Chance - Columns.Default - Columns.Odds;
     public float NameLeft => Near;
-    public float NameWidth => ValuesLeft - 30f;
-    public float NameLeftOf(RowKind kind) => kind is RowKind.Type or RowKind.Child ? Far : Near;
+    public float NameWidth => ValuesLeft - 12f;
+    public float NameLeftOf(RowKind kind) => kind switch { RowKind.Type => Far, RowKind.Child => Nested, _ => Near };
     public float ChanceLeft => ValuesLeft + 8f;
     public float ChanceWidth => Columns.Chance - 24f;
     /// <summary>The Chance label's width next to an arrow.</summary>
     public float ChanceWidthWithArrow => ChanceWidth - 24f;
+
+    /// <summary>The bar under a chance (row_i_meter): its place, and its length for a share of the longest one.</summary>
+    public const float MeterFoot = 8f, MeterHeight = 3f;
+    public float Meter(double share) => share <= 0 ? 0f : Math.Max(2f, MathF.Round(ChanceWidth * (float)Math.Min(1, share)));
 
     public static float PagerEach(float panel) => Math.Min(56f, MathF.Floor((panel - 2 * Inset - 6 * 8) / 9));
 
@@ -48,11 +52,20 @@ public static class DropText
         "SmallNormalSC" => Caps(text, 15f),
         "NormalSC" => Caps(text, 15.5f),
         "LargeSC" => Caps(text, 22f),
-        "SmallNormal" => Plain(text, 13f),
-        _ => Plain(text, 15f),
+        "SmallNormal" => Plain(text, 13.5f),
+        _ => Plain(text, 15.3f),
     };
 
-    static float Plain(string text, float unit) => unit * text.Sum(c => "fijlrtI1.,:;'|!/[]()- ".Contains(c) ? 0.75f : 1f);
+    static float Plain(string text, float unit) => unit * text.Sum(c => c switch
+    {
+        'm' or 'M' or 'W' or '%' => 1.6f,
+        'w' => 1.45f,
+        'i' or 'j' or 'l' or 'I' or ' ' or '.' or ',' or ':' or ';' or '\'' or '|' or '!' or '(' or ')' or '[' or ']' => 0.5f,
+        'f' or 'r' or 't' or '1' or '/' or '-' => 0.7f,
+        >= 'A' and <= 'Z' => 1.2f,
+        'b' or 'd' or 'g' or 'h' or 'n' or 'o' or 'p' or 'q' or 'u' => 1.05f,
+        _ => 1f,
+    });
 
     static float Caps(string text, float unit) => unit * text.Sum(c => c switch
     {

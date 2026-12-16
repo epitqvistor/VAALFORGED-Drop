@@ -116,6 +116,25 @@ public sealed class DropEditor
 
     public static RowKind KindOf(DropEntry e) => IsCaption(e) ? RowKind.Caption : IsHeader(e) ? RowKind.Type : IsWeight(e) ? RowKind.Child : RowKind.Plain;
 
+    /// <summary>A type's name without the number of its items, and that number ("Abyss (5)" is "Abyss" and 5).</summary>
+    public static (string Name, int Count) TypeName(DropEntry type)
+    {
+        int at = type.Label.LastIndexOf(" (", StringComparison.Ordinal);
+        return at > 0 && int.TryParse(type.Label[(at + 2)..].TrimEnd(')'), out int count) ? (type.Label[..at], count) : (type.Label, 0);
+    }
+
+    /// <summary>The highest chance shown for a type and for a plain row: the longest bars. A type's items are measured
+    /// against the types, so their bars add up to its own. 0 in a group whose chances are not shares.</summary>
+    public (double Types, double Plain) TopChances()
+    {
+        if (!Current.Share) return (0, 0);
+        double types = 0, plain = 0;
+        foreach (var e in Visible)
+            if (KindOf(e) == RowKind.Type) types = Math.Max(types, Chance(e) ?? 0);
+            else if (KindOf(e) == RowKind.Plain) plain = Math.Max(plain, Chance(e) ?? 0);
+        return (types, plain);
+    }
+
     /// <summary>What stands after a caption.</summary>
     public string Note(DropEntry caption) => caption.Label switch
     {
