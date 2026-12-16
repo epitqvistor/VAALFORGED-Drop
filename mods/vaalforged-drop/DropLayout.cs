@@ -35,6 +35,12 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     public const float MeterFoot = 8f, MeterHeight = 3f;
     public float Meter(double share) => share <= 0 ? 0f : Math.Max(2f, MathF.Round(ChanceWidth * (float)Math.Min(1, share)));
 
+    /// <summary>The window of the players' presets, and its Name, Author and Changes columns.</summary>
+    public float PresetsWidth => PanelWide ? 1100f : 880f;
+    public float PresetsHeight => PanelWide ? 602f : 560f;
+    public (float Name, float Author, float Changes) PresetColumns => PanelWide ? (420f, 280f, 150f) : (330f, 180f, 130f);
+    bool PanelWide => TabHeight > 800f;
+
     public static float PagerEach(float panel) => Math.Min(56f, MathF.Floor((panel - 2 * Inset - 6 * 8) / 9));
 
     /// <summary>The left edge of pager button <paramref name="index"/> of <paramref name="count"/> centred in a panel.</summary>

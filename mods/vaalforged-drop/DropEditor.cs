@@ -247,6 +247,18 @@ public sealed class DropEditor
         else _pending[(e.Group, e.Key)] = e.Default;
     }
 
+    /// <summary>Puts a preset in place of everything, to be looked at and then saved: what it does not name goes back to
+    /// its default. Gives how many of its chances the mod has, and how many it does not.</summary>
+    public (int Used, int Unknown) UsePreset(IReadOnlyList<DropChange> values)
+    {
+        ResetAll();
+        var mine = _entries.ToDictionary(e => (e.Group, e.Key));
+        int used = 0;
+        foreach (var v in values)
+            if (mine.TryGetValue((v.Group, v.Key), out var e)) { Set(e, v.Value); used++; }
+        return (used, values.Count - used);
+    }
+
     public void ResetAll() { foreach (var e in _entries) Reset(e); }
     public void Undo() => _pending.Clear();
 

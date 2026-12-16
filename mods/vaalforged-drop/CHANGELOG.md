@@ -1,5 +1,13 @@
 # Changelog — Vaalforged Drop
 
+## [0.17.0] - 2026-12-16
+
+### Added
+- **Player presets**: save your chances under a name, and load the ones other players of the server saved. Each is a text
+  file in `data/mods/vaalforged-drop/presets`, with its author's character name: send it to someone, and it is in their
+  list once it is in the same folder of their LocalExile. Loading one fills the table; nothing changes on the server
+  until Save changes. Saving, loading and deleting need what changing the chances needs (`/item`), in free mode.
+
 ## [0.16.0] - 2026-12-16
 
 ### Changed

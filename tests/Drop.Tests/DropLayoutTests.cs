@@ -39,6 +39,9 @@ public class DropLayoutTests
             "row_0_note", "row_0_line", "row_0_closed", "row_0_open", "row_0_up_own", "row_0_down_own", "row_0_up", "row_0_down",
             "row_0_rule_1", "row_0_rule_2", "row_0_chance", "row_0_default", "row_0_odds", "page_prev_button", "page_next_button",
             "page_0_button", "page_0_label", "page_0_highlight", "mode_default_button", "mode_free_highlight",
+            "presets_button", "presets_popup", "presets_close_button", "preset_name", "preset_save_button", "preset_save_label", "preset_message",
+            "preset_0_row", "preset_0_name", "preset_0_author", "preset_0_changes", "preset_0_load_button", "preset_0_delete_button",
+            "preset_0_delete_label", "presets_page_prev_button", "presets_page_0_button",
             .. new[] { "sort_chance", "sort_default", "sort_odds", "div10", "div2", "minus", "plus", "mul2", "mul10", "paste",
                 "zero", "default", "undo", "reset_all", "save" }.Select(n => n + "_button")];
         Assert.Empty(wanted.Except(ids));
@@ -112,6 +115,11 @@ public class DropLayoutTests
         Assert.Equal([DropLayout.PagerEach(l.ListWidth), DropLayout.PagerHeight], Of("page_0_button", "size"));
         // The Small layout has no room for "What this gives".
         if (kind != "Small") Assert.Equal(DropLayout.PagerEach(l.DetailWidth), Of("gives_page_prev_button", "size")[0]);
+        Assert.Equal([l.PresetsWidth, l.PresetsHeight], Of("presets_popup", "size"));
+        Assert.Equal([l.PresetColumns.Name - 16f, l.PresetColumns.Author - 8f, l.PresetColumns.Changes - 8f],
+            [Of("preset_0_name", "size")[0], Of("preset_0_author", "size")[0], Of("preset_0_changes", "size")[0]]);
+        // Left of the detail panel, whose text box it must not cover.
+        Assert.True(Of("presets_popup", "location")[0] + l.PresetsWidth <= l.ListWidth);
         Assert.Equal(l.PanelHeight - DropLayout.PagerFoot, Of("page_0_button", "location")[1]);
         Assert.Equal(l.ListWidth, Of("list_panel", "size")[0]);
         if (kind != "Small") Assert.Equal(l.GivesNameWidth, Of("gives_0_name", "size")[0]);

@@ -6,7 +6,7 @@ namespace Vaalytics.Mods.VaalforgedDrop.Client;
 /// <summary>The "Vaalforged Drop" tab inside All The Commands: the group is picked above the table, the
 /// table shows Chance | Default | Odds, the right panel edits the selected row and lists what a tier or type gives.
 /// Finds the layout's controls, shows <see cref="DropEditor"/> in them and forwards clicks.</summary>
-internal sealed class DropTab(IClientContext context)
+internal sealed partial class DropTab(IClientContext context)
 {
     // All The Commands' palette (its src/Client/Ui/Theme.cs); Same is for a default the chance still equals. Accent red is never a text colour.
     const string Heading = "rgb(255, 122, 92)", Text = "rgb(255, 246, 238)", TextMuted = "rgb(224, 207, 198)",
@@ -89,6 +89,7 @@ internal sealed class DropTab(IClientContext context)
         _numberEdge = l.Find<IUiControl>("number_box_edge");
         if (_number is not null) _number.MaxLength = 16;
         _text = AtcTabs.TextBoxes();
+        BuildPresets(l);
         _pager = WirePager("page", _pageSlots, p => _editor.GoTo(p, _rows.Count), by => _editor.Turn(by, _rows.Count));
         if (_gives.Count > 0)
             _givesPager = WirePager("gives_page", _givesSlots, p => _givesPage = p, by => _givesPage += by);
@@ -115,7 +116,7 @@ internal sealed class DropTab(IClientContext context)
 
     public void Shown()
     {
-        _resetArmed = _picking = false;
+        _resetArmed = _picking = _presetsOpen = false;
         if (_saving is null)
         {
             _loading = true;
@@ -129,6 +130,7 @@ internal sealed class DropTab(IClientContext context)
     public void Frame(float deltaSeconds)
     {
         ReadNumber();
+        PresetFrame(deltaSeconds);
         if (!_loading && _saving is null || (_wait -= deltaSeconds) > 0) return;
         Say(_saving is not null ? "The server did not confirm the save; open the tab again to see what it has."
             : "The server did not answer. Is Vaalforged Drop enabled on it?", Error);
@@ -150,6 +152,7 @@ internal sealed class DropTab(IClientContext context)
         _rows.Clear();
         _gives.Clear();
         _pager = _givesPager = null;
+        ClosedPresets();
     }
 
     readonly DropParts.Joiner _parts = new();
@@ -271,6 +274,7 @@ internal sealed class DropTab(IClientContext context)
         ShowPager(_pager, _pageSlots, _editor.Page, _editor.Pages(Math.Max(1, _rows.Count)), _sizes.ListWidth, _sizes.PanelHeight);
         ShowSelected(group);
         ShowGives();
+        ShowPresets();
 
         bool idle = _saving is null && !_loading, unlocked = _canEdit && _free && idle;
         _canType = unlocked && _editor.Selected is not null;
@@ -544,6 +548,10 @@ internal sealed class DropTab(IClientContext context)
             if (_saving is null && !_loading) Say("", TextMuted);
             if (name != "reset_all") _resetArmed = false;
             if (name != "pick") _picking = false;
+            else _presetsOpen = false;
+            // Each click asks and answers anew; only the button that asked keeps what it asked for.
+            if (!name.StartsWith("preset_", StringComparison.Ordinal)) _presetArmed = "";
+            if (_presetArmed.Length == 0 && _presetWait <= 0) Tell("", TextMuted);
             click();
             Refresh();
         }
