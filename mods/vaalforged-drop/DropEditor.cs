@@ -75,6 +75,12 @@ public sealed class DropEditor
 
     public int GroupIndex { get; private set; }
     public int Page { get; private set; }
+
+    // From page _slidFrom on, the pages start _slid rows later, so a type opened at the foot of one is whole on it.
+    int _slid, _slidFrom;
+
+    /// <summary>There is something before what the page shows: a page, or rows that made way for an opened type.</summary>
+    public bool CanTurnBack => Page > 0 || _slid > 0;
     public DropEntry? Selected { get; private set; }
     public bool Loaded => _entries.Length > 0;
     public int PendingCount => _pending.Count;
@@ -151,7 +157,7 @@ public sealed class DropEditor
         if (by != SortedBy) (SortedBy, LowestFirst) = (by, false);
         else if (!LowestFirst) LowestFirst = true;
         else (SortedBy, LowestFirst) = (SortColumn.None, false);
-        Page = 0;
+        (Page, _slid) = (0, 0);
         Reorder();
     }
 
@@ -179,7 +185,7 @@ public sealed class DropEditor
     public void SelectGroup(int index)
     {
         if (index < 0 || index >= Groups.Length) return;
-        (GroupIndex, Page) = (index, 0);
+        (GroupIndex, Page, _slid) = (index, 0, 0);
         Reorder();
         Selected = Visible.FirstOrDefault(e => !IsHeader(e));
     }
@@ -209,10 +215,40 @@ public sealed class DropEditor
         if (name.StartsWith("Horned Scarab", StringComparison.Ordinal)) return "Horned" + kind;
         return name.IndexOf(" Scarab", StringComparison.Ordinal) is > 0 and var at ? name[..at] : OtherSection;
     }
-    public int Pages(int rows) => Math.Max(1, (Visible.Count + rows - 1) / rows);
-    public void GoTo(int page, int rows) => Page = Math.Clamp(page, 0, Pages(rows) - 1);
-    public void Turn(int by, int rows) => Page = Math.Clamp(Page + by, 0, Pages(rows) - 1);
-    public DropEntry? Row(int row, int rows) => row >= 0 && row < rows ? Visible.ElementAtOrDefault(Page * rows + row) : null;
+    public int Pages(int rows) => Math.Max(1, (Visible.Count - _slid + rows - 1) / rows);
+
+    public void GoTo(int page, int rows)
+    {
+        Page = Math.Clamp(page, 0, Pages(rows) - 1);
+        if (Page < _slidFrom || _slid >= Visible.Count) _slid = 0;
+    }
+
+    /// <summary>Back from a page that made way for an opened type first shows the rows that went off its top.</summary>
+    public void Turn(int by, int rows)
+    {
+        if (by < 0 && _slid > 0 && Page == _slidFrom) _slid = 0;
+        else GoTo(Page + by, rows);
+    }
+
+    public DropEntry? Row(int row, int rows) => row >= 0 && row < rows ? Visible.ElementAtOrDefault(Page * rows + _slid + row) : null;
+
+    /// <summary>Selects a row of the page. A type opens on the page it is on: where its rows do not fit under it, the page
+    /// moves up by as many as are missing. One taller than the page starts at the top. Closed, the page is as it was.</summary>
+    public void Click(int row, int rows)
+    {
+        if (Row(row, rows) is not { } entry) return;
+        Select(entry);
+        if (!IsHeader(entry) || IsCaption(entry)) return;
+        var all = Visible;
+        int usual = Page * rows, at = usual + _slid + row, last = at;
+        bool open = IsOpen(entry);
+        while (open && last + 1 < all.Count && !IsHeader(all[last + 1])) last++;
+        int start = open ? usual + _slid : usual;
+        if (last >= start + rows) start = Math.Min(at, last - rows + 1);
+        (_slid, _slidFrom) = (start - usual, Page);
+        GoTo(Page, rows); // closing a type can leave fewer pages
+    }
+
     public void Select(DropEntry entry)
     {
         if (IsCaption(entry)) return;
