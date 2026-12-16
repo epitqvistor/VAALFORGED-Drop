@@ -315,9 +315,9 @@ internal sealed class DropTab(IClientContext context)
         Show(r.Down, trend < 0 && !own);
 
         float left = _sizes.NameLeftOf(kind), width = _sizes.NameLeft + _sizes.NameWidth - left, high = _sizes.RowHeight;
-        string name = DropText.Fit(e.Label, width, DropText.NormalCaps);
+        string name = DropText.Fit(e.Label, width, "NormalSC");
         // A caption is as wide as its text, and its note stands right after it.
-        float named = caption ? Math.Min(width, DropText.Width(name, DropText.NormalCaps) + 8f) : width;
+        float named = caption ? Math.Min(width, DropText.Line(name, "NormalSC") + 8f) : width;
         Place(r.Name, left, 0f, named, high, _sizes.RowWidth, high);
         SetText(r.Name, name);
         Colour(r.Name, caption ? Heading : kind == RowKind.Child ? TextMuted : Text);
@@ -341,11 +341,11 @@ internal sealed class DropTab(IClientContext context)
         const float high = DropLayout.PickHeight;
         float room = _sizes.PickWidth - 60f;
         int changed = _editor.ChangedIn(_editor.GroupIndex);
-        string text = DropText.Fit($"{group.Section} > {group.Title}", room, DropText.NormalCaps);
+        string text = DropText.Fit($"{group.Section} > {group.Title}", room, "NormalSC");
         Put("pick_value", text);
         Show(_dot, changed > 0);
         Put("pick_count", changed > 0 ? changed.ToString(System.Globalization.CultureInfo.InvariantCulture) : "");
-        float after = 16f + Math.Min(room - 70f, DropText.Width(text, DropText.NormalCaps) + 10f);
+        float after = 16f + Math.Min(room - 70f, DropText.Line(text, "NormalSC") + 10f);
         Place(_dot, after, (high - 16f) / 2f, 16f, 16f, _sizes.PickWidth, high);
         Place(_labels.GetValueOrDefault("pick_count"), after + 24f, 0f, 60f, high, _sizes.PickWidth, high);
         for (int i = 0; i < _picks.Count; i++)
@@ -372,7 +372,7 @@ internal sealed class DropTab(IClientContext context)
         Put("item_line", $"default {DropEditor.Shown(s, s.Default)} - " + (DropEditor.IsWeight(s) ? $"{ChanceShown(s)} of all, {odds}"
             : group.Share ? $"{odds} drops" : odds));
         // The default and the odds stand right after the value, whatever its length.
-        float inner = _sizes.DetailWidth - 2 * DropLayout.Inset, wide = Math.Min(inner - 200f, DropText.Width(value, DropText.LargeCaps) + 14f);
+        float inner = _sizes.DetailWidth - 2 * DropLayout.Inset, wide = Math.Min(inner - 200f, DropText.Line(value, "LargeSC") + 14f);
         Place(_labels.GetValueOrDefault("item_line"), DropLayout.Inset + wide, DropLayout.ValueTop + 4f, inner - wide, DropLayout.ValueHeight - 4f,
             _sizes.DetailWidth, _sizes.PanelHeight);
     }
@@ -432,14 +432,14 @@ internal sealed class DropTab(IClientContext context)
             : $"{target.Label.Split(" (")[0]} - {list.Count} {what}");
         int pages = Math.Max(1, (list.Count + _gives.Count - 1) / _gives.Count);
         _givesPage = Math.Clamp(_givesPage, 0, pages - 1);
-        float names = _sizes.DetailWidth - 2 * DropLayout.Inset - 260f, each = _sizes.DetailWidth > 800f ? DropText.Normal : DropText.Small;
+        string font = _sizes.DetailWidth > 800f ? "Normal" : "SmallNormal";
         for (int i = 0; i < _gives.Count; i++)
         {
             var row = _gives[i];
             var e = list.ElementAtOrDefault(_givesPage * _gives.Count + i);
             Show(row.Root, e is not null);
             if (e is null) continue;
-            SetText(row.Name, DropText.Fit(e.Label, names, each));
+            SetText(row.Name, DropText.Fit(e.Label, _sizes.GivesNameWidth, font));
             Colour(row.Name, _editor.Changed(e) ? Changed : Text);
             SetText(row.Chance, ChanceShown(e));
             SetText(row.Odds, _editor.Odds(e));

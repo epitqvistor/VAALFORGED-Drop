@@ -12,14 +12,16 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
 
     public static DropLayout For(string kind) => kind switch
     {
-        "Wide" => new(2330, 1224, 936, (176, 153, 190), 46, 540),
-        "Compact" => new(1890, 1224, 640, (165, 145, 180), 46, 540),
-        _ => new(1390, 756, 460, (130, 110, 130), 34, 460),
+        "Wide" => new(2330, 1224, 936, (214, 190, 204), 46, 540),
+        "Compact" => new(1890, 1224, 640, (212, 188, 194), 46, 540),
+        _ => new(1390, 756, 460, (190, 166, 190), 34, 460),
     };
 
     public float ListWidth => TabWidth - DetailWidth - 14f;
     public float PanelHeight => TabHeight - 140f;
     public float RowWidth => ListWidth - 2 * Inset;
+    /// <summary>A name's room in "What this gives", left of its chance and odds.</summary>
+    public float GivesNameWidth => DetailWidth - 2 * Inset - (DetailWidth > 800f ? 348f : 324f);
     float ValuesLeft => RowWidth - Columns.Chance - Columns.Default - Columns.Odds;
     public float NameLeft => Near;
     public float NameWidth => ValuesLeft - 30f;
@@ -39,19 +41,37 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
 /// <summary>How much room a text takes: the game does not say, and a label too narrow for its text wraps it.</summary>
 public static class DropText
 {
-    // Units a character; generous, as All The Commands' TextFit (measured in game there).
-    public const float Small = 12.5f, SmallCaps = 14f, Normal = 15f, NormalCaps = 17f, LargeCaps = 22f;
+    /// <summary>The room one line takes in a font of the .ui files ("NormalSC" for Fonts.NormalSC): a little more than the
+    /// game draws, measured on screenshots. The same as All The Commands' TextFit.LineWidth.</summary>
+    public static float Line(string text, string font) => font switch
+    {
+        "SmallNormalSC" => Caps(text, 15f),
+        "NormalSC" => Caps(text, 15.5f),
+        "LargeSC" => Caps(text, 22f),
+        "SmallNormal" => Plain(text, 13f),
+        _ => Plain(text, 15f),
+    };
 
-    /// <summary>About how wide a text is; narrow letters count three quarters.</summary>
-    public static float Width(string text, float charWidth) =>
-        text.Sum(c => "fijlrtI1.,:;'|!/[]()- ".Contains(c) ? 0.75f : 1f) * charWidth;
+    static float Plain(string text, float unit) => unit * text.Sum(c => "fijlrtI1.,:;'|!/[]()- ".Contains(c) ? 0.75f : 1f);
+
+    static float Caps(string text, float unit) => unit * text.Sum(c => c switch
+    {
+        'I' => 0.6f,
+        'M' or 'W' => 1.5f,
+        'm' or 'w' or '%' => 1.4f,
+        >= 'A' and <= 'Z' or '&' => 1.2f,
+        >= '0' and <= '9' => 0.95f,
+        ' ' or 'i' or '\'' or '.' or ',' or ':' or ';' or '!' or '|' or '(' or ')' or '[' or ']' => 0.5f,
+        '/' or '-' or 'j' or '>' => 0.6f,
+        _ => 1f,
+    });
 
     /// <summary>The text, cut with "..." when it is too wide.</summary>
-    public static string Fit(string text, float width, float charWidth)
+    public static string Fit(string text, float width, string font)
     {
-        if (Width(text, charWidth) <= width) return text;
+        if (Line(text, font) <= width) return text;
         int keep = text.Length;
-        while (keep > 0 && Width(text[..keep].TrimEnd() + "...", charWidth) > width) keep--;
+        while (keep > 0 && Line(text[..keep].TrimEnd() + "...", font) > width) keep--;
         return text[..keep].TrimEnd() + "...";
     }
 }

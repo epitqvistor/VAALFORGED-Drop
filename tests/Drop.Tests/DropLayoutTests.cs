@@ -112,6 +112,7 @@ public class DropLayoutTests
         if (kind != "Small") Assert.Equal(DropLayout.PagerEach(l.DetailWidth), Of("gives_page_prev_button", "size")[0]);
         Assert.Equal(l.PanelHeight - DropLayout.PagerFoot, Of("page_0_button", "location")[1]);
         Assert.Equal(l.ListWidth, Of("list_panel", "size")[0]);
+        if (kind != "Small") Assert.Equal(l.GivesNameWidth, Of("gives_0_name", "size")[0]);
     }
 
     [Fact]
@@ -125,10 +126,10 @@ public class DropLayoutTests
     [Fact]
     public void Fit_CutsOnlyWhatDoesNotFit()
     {
-        Assert.Equal("Abyss Scarab", DropText.Fit("Abyss Scarab", 300f, DropText.Normal));
-        string cut = DropText.Fit("Ambush Scarab of Hidden Compartments", 300f, DropText.Normal);
+        Assert.Equal("Abyss Scarab", DropText.Fit("Abyss Scarab", 300f, "Normal"));
+        string cut = DropText.Fit("Ambush Scarab of Hidden Compartments", 300f, "Normal");
         Assert.EndsWith("...", cut);
-        Assert.True(DropText.Width(cut, DropText.Normal) <= 300f);
+        Assert.True(DropText.Line(cut, "Normal") <= 300f);
     }
 
     /// <summary>A control has one of the mod's images or a colour, and every image is in mod.json's sprite list.</summary>
@@ -151,4 +152,47 @@ public class DropLayoutTests
         foreach (string old in new[] { "226, 190, 126", "124, 98, 64", "136, 110, 76", "110, 58, 28", "96, 46, 22", "52, 45, 40" })
             Assert.DoesNotContain(old, text);
     }
+
+    /// <summary>Every label with its width, font and text.</summary>
+    static IEnumerable<(string Id, float Width, string Font, string Text)> Labels(string kind)
+    {
+        foreach (string part in Layout(kind).Split("begin Label").Skip(1))
+        {
+            string Value(string what) => System.Text.RegularExpressions.Regex.Match(part, $@"\b{what} = (.*?);\r").Groups[1].Value;
+            yield return (Value("id"), float.Parse(Value("size").Split(',')[0]), Value("font")["Fonts.".Length..], Value("text").Trim('"'));
+        }
+    }
+
+    /// <summary>A label too narrow for its text wraps it: "0.0000951 / %" in 0.15.0.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void Captions_FitOnTheirLine(string kind) => Assert.Empty(Labels(kind)
+        .Where(l => l.Text.Length > 0 && DropText.Line(l.Text, l.Font) > l.Width).Select(l => $"{l.Id}: {l.Text}"));
+
+    /// <summary>The smallest chance shown (ChanceText keeps 8 decimals) and the odds of a rare card, in every column.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void Values_FitTheirColumns(string kind)
+    {
+        const string chance = "0.00000951%", odds = "1 in 4,378,238";
+        var labels = Labels(kind).ToDictionary(l => l.Id);
+        void Fits(string id, string text, float spare = 0f)
+        {
+            if (!labels.TryGetValue(id, out var l)) return; // Small has no "What this gives"
+            Assert.True(DropText.Line(text, l.Font) + spare <= l.Width, $"{id}: {DropText.Line(text, l.Font)} in {l.Width}");
+        }
+        Fits("row_0_chance", chance, 24f); // the arrow
+        Fits("row_0_default", chance);
+        Fits("row_0_odds", odds);
+        Fits("gives_0_chance", chance);
+        Fits("gives_0_odds", odds, 12f); // a gap between the two
+    }
+
+    [Theory]
+    [InlineData("0.0000951%", "NormalSC", 134f)]
+    [InlineData("0.000267%", "NormalSC", 120f)]
+    [InlineData("0.000542%", "Normal", 127f)]
+    [InlineData("1 in 4,378,238", "SmallNormalSC", 147f)]
+    public void LineWidth_IsWhatTheGameDraws(string text, string font, float measured) =>
+        Assert.InRange(DropText.Line(text, font), measured, measured * 1.2f);
 }

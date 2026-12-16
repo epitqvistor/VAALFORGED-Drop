@@ -1,5 +1,12 @@
 # Changelog — Vaalforged Drop
 
+## [0.15.1] - 2026-12-16
+
+### Fixed
+- Small chances such as 0.0000951% no longer break onto a second line: the Chance, Default and Odds columns are wider,
+  in the table and in "What this gives", and the last two no longer touch there.
+- "What this gives" stands apart from its column headings.
+
 ## [0.15.0] - 2026-12-16
 
 ### Changed
