@@ -13,7 +13,7 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     public static DropLayout For(string kind) => kind switch
     {
         "Wide" => new(2330, 1224, 936, (214, 190, 204), 46, 540),
-        "Compact" => new(1890, 1224, 640, (212, 188, 194), 46, 540),
+        "Compact" => new(1890, 1224, 640, (206, 182, 194), 46, 540),
         _ => new(1390, 756, 460, (196, 170, 190), 34, 460),
     };
 
@@ -26,6 +26,11 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     public float NameLeft => Near;
     public float NameWidth => ValuesLeft - 12f;
     public float NameLeftOf(RowKind kind) => kind switch { RowKind.Type => Far, RowKind.Child => Nested, _ => Near };
+    /// <summary>A type's name up to the column that says how many items each type has: well over the longest name.</summary>
+    public float TypeNameWidth => RowHeight > 40f ? 270f : 230f;
+    /// <summary>What that column says: "5 scarabs", or just 5 where there is no room for the word.</summary>
+    public string TypeCount(int count, string what) =>
+        count == 0 ? "" : RowHeight > 40f ? $"{count} {what}{(count == 1 ? "" : "s")}" : $"{count}";
     public float ChanceLeft => ValuesLeft + 8f;
     public float ChanceWidth => Columns.Chance - 24f;
     /// <summary>The Chance label's width next to an arrow.</summary>
@@ -55,8 +60,8 @@ public static class DropText
     /// game draws, measured on screenshots. The same as All The Commands' TextFit.LineWidth.</summary>
     public static float Line(string text, string font) => font switch
     {
-        "SmallNormalSC" => Caps(text, 15f),
-        "NormalSC" => Caps(text, 15.5f),
+        "SmallNormalSC" => Caps(text, 13.8f),
+        "NormalSC" => Caps(text, 15.3f),
         "LargeSC" => Caps(text, 22f),
         "SmallNormal" => Plain(text, 13.5f),
         _ => Plain(text, 15.3f),
@@ -75,13 +80,19 @@ public static class DropText
 
     static float Caps(string text, float unit) => unit * text.Sum(c => c switch
     {
-        'I' => 0.6f,
-        'M' or 'W' => 1.5f,
-        'm' or 'w' or '%' => 1.4f,
-        >= 'A' and <= 'Z' or '&' => 1.2f,
+        'M' or 'W' => 1.7f,
+        'm' or 'w' => 1.55f,
+        '%' => 1.4f,
+        'i' => 0.62f,
+        'I' or ' ' or '\'' or '.' or ',' or ':' or ';' or '!' or '|' or '(' or ')' or '[' or ']' => c == 'I' ? 0.6f : 0.5f,
+        '/' or '-' or 'j' or '>' => 0.65f,
+        '1' => 0.75f,
         >= '0' and <= '9' => 0.95f,
-        ' ' or 'i' or '\'' or '.' or ',' or ':' or ';' or '!' or '|' or '(' or ')' or '[' or ']' => 0.5f,
-        '/' or '-' or 'j' or '>' => 0.6f,
+        'C' or 'D' or 'G' or 'H' or 'N' or 'O' or 'Q' or 'U' or 'A' => 1.25f,
+        >= 'A' and <= 'Z' or '&' => 1.05f,
+        'n' or 'o' or 'q' or 'u' => 1.2f,
+        'h' or 'd' or 'g' or 'c' => 1.1f,
+        'e' or 'f' or 'k' or 'l' or 's' or 't' or 'x' or 'z' => 0.9f,
         _ => 1f,
     });
 

@@ -133,6 +133,21 @@ public class DropLayoutTests
         Assert.True(l.NameLeftOf(RowKind.Plain) < l.NameLeftOf(RowKind.Type) && l.NameLeftOf(RowKind.Type) < l.NameLeftOf(RowKind.Child));
     }
 
+    /// <summary>0.17.0 gave a type's name just the room it was thought to need, and the game broke "Domination" and
+    /// "T3 Uncommon" in two: every name now has the same column, with a quarter to spare.</summary>
+    [Theory]
+    [InlineData("Wide")]
+    [InlineData("Compact")]
+    [InlineData("Small")]
+    public void TypeNames_FitTheirColumnWithRoomToSpare(string kind)
+    {
+        var l = DropLayout.For(kind);
+        foreach (string name in DropEditor.CardTierNames.Values.Concat(["Domination", "Influencing", "Cartography", "Misc. (enemy)", "Horned (enemy)"]))
+            Assert.True(DropText.Line(name, "NormalSC") * (kind == "Small" ? 1f : 1.2f) <= l.TypeNameWidth, $"{name}: {DropText.Line(name, "NormalSC")}");
+        // The count fits before the chance.
+        Assert.True(l.NameLeftOf(RowKind.Type) + l.TypeNameWidth + DropText.Line(l.TypeCount(192, "scarab"), "SmallNormalSC") <= l.ChanceLeft);
+    }
+
     /// <summary>The longest scarab names fit next to their chance, indented.</summary>
     [Theory]
     [InlineData("Wide")]
@@ -140,7 +155,8 @@ public class DropLayoutTests
     public void ScarabNames_FitTheirColumn(string kind)
     {
         var l = DropLayout.For(kind);
-        Assert.True(DropText.Line("Ambush Scarab of Hidden Compartments", "NormalSC") <= l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Child));
+        const string longest = "Ambush Scarab of Hidden Compartments";
+        Assert.True(DropText.Line(longest, "NormalSC") <= l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Child), $"{DropText.Line(longest, "NormalSC")}");
     }
 
     [Fact]
@@ -230,6 +246,16 @@ public class DropLayoutTests
     [InlineData("0.000267%", "NormalSC", 120f)]
     [InlineData("0.000542%", "Normal", 127f)]
     [InlineData("Summon Skeletons cannot Summon", "Normal", 456f)]
+    [InlineData("T0 Ultra rare", "NormalSC", 177f)]
+    [InlineData("T1 Very rare", "NormalSC", 159f)]
+    [InlineData("Uncommon", "NormalSC", 149f)]
+    [InlineData("T4 Common", "NormalSC", 153f)]
+    [InlineData("T5 Junk", "NormalSC", 97f)]
+    [InlineData("Divination", "NormalSC", 144f)]
+    [InlineData("Cartography", "NormalSC", 168f)]
+    [InlineData("Influencing", "NormalSC", 160f)]
+    [InlineData("Incursion", "NormalSC", 131f)]
+    [InlineData("106 cards", "SmallNormalSC", 110f)]
     [InlineData("1 in 4,378,238", "SmallNormalSC", 147f)]
     public void LineWidth_IsWhatTheGameDraws(string text, string font, float measured) =>
         Assert.InRange(DropText.Line(text, font), measured, measured * 1.2f);

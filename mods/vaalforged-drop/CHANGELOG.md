@@ -1,5 +1,11 @@
 # Changelog — Vaalforged Drop
 
+## [0.17.1] - 2026-12-16
+
+### Fixed
+- "Domination" and "T3 Uncommon" no longer break onto a second line, and no name touches its count: the counts of the types
+  are in a column of their own, and small capitals are measured letter by letter on screenshots.
+
 ## [0.17.0] - 2026-12-16
 
 ### Added

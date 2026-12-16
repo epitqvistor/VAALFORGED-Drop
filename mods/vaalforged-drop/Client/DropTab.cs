@@ -328,10 +328,10 @@ internal sealed partial class DropTab(IClientContext context)
 
         float left = _sizes.NameLeftOf(kind), width = _sizes.NameLeft + _sizes.NameWidth - left, high = _sizes.RowHeight;
         var (typeName, count) = DropEditor.TypeName(e);
-        string name = DropText.Fit(type ? typeName : e.Label, width - (type ? 150f : 0f), "NormalSC");
-        // A caption or a type is as wide as its text, and its note stands right after it.
+        string name = DropText.Fit(type ? typeName : e.Label, type ? _sizes.TypeNameWidth - 12f : width, "NormalSC");
+        // A caption is as wide as its text, with its note right after it; the types' counts are in a column.
         bool noted = caption || type;
-        float named = noted ? Math.Min(width, DropText.Line(name, "NormalSC") + 8f) : width;
+        float named = type ? _sizes.TypeNameWidth : caption ? Math.Min(width, DropText.Line(name, "NormalSC") + 12f) : width;
         Place(r.Name, left, 0f, named, high, _sizes.RowWidth, high);
         SetText(r.Name, name);
         Colour(r.Name, caption ? Heading : child ? TextMuted : Text);
@@ -340,7 +340,7 @@ internal sealed partial class DropTab(IClientContext context)
         {
             Place(r.Note, left + named, 0f, (caption ? _sizes.RowWidth : _sizes.ChanceLeft) - left - named, high, _sizes.RowWidth, high);
             Colour(r.Note, caption ? TextMuted : Same);
-            if (type) SetText(r.Note, count == 0 ? "" : $"{count} {(e.Group is "cardWeights" or "cardTiers" ? "card" : "scarab")}{(count == 1 ? "" : "s")}");
+            if (type) SetText(r.Note, _sizes.TypeCount(count, e.Group is "cardWeights" or "cardTiers" ? "card" : "scarab"));
             else SetText(r.Note, _editor.Note(e) is { Length: > 0 } note ? "-  " + note : "");
         }
         Place(r.Chance, _sizes.ChanceLeft, 0f, trend == 0 ? _sizes.ChanceWidth : _sizes.ChanceWidthWithArrow, high, _sizes.RowWidth, high);
