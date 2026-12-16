@@ -3,7 +3,7 @@
   "name": "Vaalforged Drop",
   "description": "Sets which currency drops and how often: global currency shares, Beyond, Maven, Eldritch, Astrolabe and boss currency chances, and how many maps drop, from settings.json.",
   "author": "Vaalytics",
-  "version": "0.13.1",
+  "version": "0.17.2",
   "compatibleClientVersions": [
     "0.7.3-beta"
   ],
@@ -15,7 +15,7 @@
   "enabled": true,
   "nativeClient": {
     "required": false,
-    "sdkVersionRange": ">=1.5.0 <2.0.0",
+    "sdkVersionRange": ">=1.6.11 <2.0.0",
     "supportedBuilds": [
       "3.29.3d",
       "3.29.3c"
@@ -25,7 +25,9 @@
     "overlays": [
       "Metadata/UI/Mods/vaalforged-drop/DropTabWide.ui",
       "Metadata/UI/Mods/vaalforged-drop/DropTabCompact.ui",
-      "Metadata/UI/Mods/vaalforged-drop/DropTabSmall.ui"
+      "Metadata/UI/Mods/vaalforged-drop/DropTabSmall.ui",
+      "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+      "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds.header"
     ],
     "replaces": [],
     "rawAccess": false,
@@ -38,6 +40,200 @@
       "minVersion": "0.12.1",
       "supportsGracefulFallback": true,
       "channelName": "vaalforged-drop"
-    }
+    },
+    "spritePatches": [
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Arrow",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 250,
+        "y1": 260,
+        "x2": 269,
+        "y2": 279
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/ButtonHover",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 332,
+        "y1": 4,
+        "x2": 395,
+        "y2": 67
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/ButtonNormal",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 260,
+        "y1": 4,
+        "x2": 323,
+        "y2": 67
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/ButtonPressed",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 404,
+        "y1": 4,
+        "x2": 467,
+        "y2": 67
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Closed",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 374,
+        "y1": 260,
+        "x2": 389,
+        "y2": 275
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Dot",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 422,
+        "y1": 260,
+        "x2": 437,
+        "y2": 275
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Down",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 350,
+        "y1": 260,
+        "x2": 365,
+        "y2": 275
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/DownOwn",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 302,
+        "y1": 260,
+        "x2": 317,
+        "y2": 275
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineBrightAcross",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 168,
+        "y1": 332,
+        "x2": 231,
+        "y2": 333
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineBrightCorner",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 158,
+        "y1": 332,
+        "x2": 159,
+        "y2": 333
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineBrightDown",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 240,
+        "y1": 260,
+        "x2": 241,
+        "y2": 323
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineEdgeAcross",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 4,
+        "y1": 332,
+        "x2": 67,
+        "y2": 333
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineEdgeCorner",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 446,
+        "y1": 260,
+        "x2": 447,
+        "y2": 261
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineEdgeDown",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 220,
+        "y1": 260,
+        "x2": 221,
+        "y2": 323
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineStrongAcross",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 86,
+        "y1": 332,
+        "x2": 149,
+        "y2": 333
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineStrongCorner",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 76,
+        "y1": 332,
+        "x2": 77,
+        "y2": 333
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/LineStrongDown",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 230,
+        "y1": 260,
+        "x2": 231,
+        "y2": 323
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Open",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 398,
+        "y1": 260,
+        "x2": 413,
+        "y2": 275
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Panel",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 0,
+        "y1": 0,
+        "x2": 255,
+        "y2": 255
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/PrimaryHover",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 76,
+        "y1": 260,
+        "x2": 139,
+        "y2": 323
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/PrimaryNormal",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 4,
+        "y1": 260,
+        "x2": 67,
+        "y2": 323
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/PrimaryPressed",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 148,
+        "y1": 260,
+        "x2": 211,
+        "y2": 323
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/Up",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 326,
+        "y1": 260,
+        "x2": 341,
+        "y2": 275
+      },
+      {
+        "name": "Art/2DArt/UIImages/Mods/vaalforged-drop/UpOwn",
+        "texture": "Art/Textures/Interface/2D/2DArt/UIImages/Mods/vaalforged-drop/Ui.dds",
+        "x1": 278,
+        "y1": 260,
+        "x2": 293,
+        "y2": 275
+      }
+    ]
   }
 }

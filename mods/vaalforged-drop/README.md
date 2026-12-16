@@ -38,11 +38,37 @@ the server's, so it is the same for every player.
 
 ## In-game tab
 
-With All The Commands 1.3.0 or later installed, its window (F8) gets a **Vaalforged Drop** tab. **Vaalforged loot** plays with the mod's own values and locks them; **Free mode** lets you edit
-everything, and keeps your values when you switch back. In free mode: pick a chance, change it
-with the buttons (or copy a percentage and press Paste number), then Save changes. Click a column header to sort the list. Reset (two clicks) puts everything
-back to the default loot. "Really" is the chance inside its
-group. The changes are the same ones Waypoint shows, and apply without a restart. Saving needs the `/item` chat command.
+With All The Commands 1.3.0 or later and LECE 1.6.11 or later, the All The Commands window (F8) gets a **Vaalforged
+Drop** tab. Pick a group under **What drops**. **Preset: Vaalforged** plays with the mod's own values and locks them;
+**Preset: Free** lets you edit everything, and keeps your values when you switch back. In free mode: click a row, change
+it with the buttons or type a number in the box (it counts as you type; with All The Commands before 2.5 you copy a
+number and press Paste a copied number), then Save changes. The table shows **Chance** (for scarabs and cards: the share of all of them that drop), **Default** and **Odds** (one in how
+many); click a column header to sort. Click a scarab tier or type to see what it gives in the right panel. Reset all
+(two clicks) puts everything back to the default loot. The changes are the same ones Waypoint shows, and apply without
+a restart. Saving needs the `/item` chat command.
+
+### Player presets
+
+**Player presets** saves your chances under a name, so others can play with them: an easy mode, a hard one, anything. In free
+mode, type a name and press Save. Every player of the server sees the list; **Load** puts a preset in the table, where you can
+look at it before Save changes makes it the server's loot. The drops are the server's, so that changes them for everyone.
+Saving, loading and deleting need the `/item` chat command, as changing a chance does.
+
+Each preset is a text file in `data/mods/vaalforged-drop/presets`, with the name of the character that saved it. To share one
+with another server, send the file; it is in their list once it is in the same folder there. It opens in Notepad:
+
+```
+author = Kowal
+
+[scarabs]
+Common = 40
+
+[bosses]
+Veiled Exalted Orb = 1
+```
+
+Only what differs from the Vaalforged loot is in it. A file with a line that cannot be read is marked **broken**, and Load says
+which line it is.
 
 Without All The Commands there is no tab; everything else works.
 
@@ -74,5 +100,5 @@ its tier.
 
 ## Compatibility
 
-All leagues. Saves nothing but its settings. `/mod_disable vaalforged-drop` returns the stock drops. With Loot Weights both mods'
+All leagues. Saves nothing but its settings and the players' presets. `/mod_disable vaalforged-drop` returns the stock drops. With Loot Weights both mods'
 factors multiply.

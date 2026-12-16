@@ -53,6 +53,7 @@ public sealed class VaalforgedDropMod : IMod
     const double AddedWeight = 1e-6;
 
     IModContext _mod = null!;
+    DropPresets _presets = null!;
     Choices _choices = null!;
     Split _currency = new([]), _currencyDefault = new([]), _embers = new([]), _ichors = new([]);
     Dictionary<string, double> _currencyDefaults = [];
@@ -116,10 +117,11 @@ public sealed class VaalforgedDropMod : IMod
                     new DropPoolEntry(DropPoolCategory.Currency, type.Id, AddedWeight) { MinAreaLevel = level });
 
         string id = mod.Manifest.Id;
+        _presets = new(Path.GetFullPath(Path.Combine("data", "mods", id, "presets")));
         GameEvents.Drops.Add(id, OnKill);
         GameEvents.ChestDrops.Add(id, OnChest);
         GameEvents.GroundItemPreparing.Add(id, OnGround);
-        var bridge = new DropBridge(TabState, TabSave, TabMode, mod.Log);
+        var bridge = new DropBridge(TabState, TabSave, TabMode, TabPreset, mod.Log);
         GameEvents.Packet(InstanceRulesets.ActionId).Add(id, bridge.HandleAsync);
         GameEvents.Command(id, "vaalforgeddrop", "/vaalforgeddrop (the currency shares Vaalforged Drop uses)", async (player, _) =>
         {
@@ -224,6 +226,41 @@ public sealed class VaalforgedDropMod : IMod
         {
             _mod.Log($"saving from the tab failed: {ex.Message}");
             return new(request.Id, false, "The server could not save the changes; see its log.");
+        }
+    }
+
+    DropPresetAnswer TabPreset(Player player, DropPresetRequest request)
+    {
+        string name = request.Name ?? "";
+        DropPresetAnswer Answer(string? wrong, string done = "", DropChange[]? values = null) =>
+            new(request.Id, request.Action, wrong is null, wrong ?? done, name, values is null ? _presets.List() : null, values);
+        try
+        {
+            if (request.Action == PresetAction.List) return Answer(null);
+            if (Refusal(player) is { } refusal) return Answer(refusal);
+            switch (request.Action)
+            {
+                case PresetAction.Save:
+                    if (!_choices.FreeMode) return Answer("Switch Preset to Free first: a preset holds your own chances.");
+                    var values = Values();
+                    if (request.Changes is { Length: > 0 } changes && DropSettings.Apply(values, changes) is { } bad) return Answer(bad);
+                    name = DropPresets.CleanName(name);
+                    var differences = DropSettings.Differences(values, Defaults());
+                    return Answer(_presets.Save(name, Program.CharacterName(player), differences, request.Replace),
+                        $"Saved {name} ({differences.Length} change{(differences.Length == 1 ? "" : "s")}).");
+                case PresetAction.Load:
+                    var (held, wrong) = _presets.Load(name);
+                    return wrong is null ? Answer(null, "", held) : Answer(wrong);
+                case PresetAction.Delete:
+                    return Answer(_presets.Delete(name), $"Deleted {name}.");
+                default:
+                    return Answer("This server's Vaalforged Drop does not know that.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _mod.Log($"the preset '{name}' failed ({request.Action}): {ex.Message}");
+            return new(request.Id, request.Action, false, "The server could not do that; see its log.", name, null);
         }
     }
 

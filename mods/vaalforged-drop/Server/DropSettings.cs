@@ -47,10 +47,14 @@ public static class DropSettings
         return [.. list];
     }
 
+    /// <summary>What a preset of these values holds: every chance that is not at its default.</summary>
+    public static DropChange[] Differences(JsonObject values, JsonObject defaults) =>
+        [.. Entries(values, defaults).Where(e => e.Value != e.Default).Select(e => new DropChange(e.Group, e.Key, e.Value))];
+
     /// <summary>The values with the changes made, or why they are refused.</summary>
     public static string? Apply(JsonObject values, IReadOnlyList<DropChange>? changes)
     {
-        if (changes is not { Count: > 0 and <= 500 }) return "There is nothing to save.";
+        if (changes is not { Count: > 0 and <= 2000 }) return "There is nothing to save.";
         foreach (var change in changes)
         {
             if (change is null || change.Group is null || change.Key is null

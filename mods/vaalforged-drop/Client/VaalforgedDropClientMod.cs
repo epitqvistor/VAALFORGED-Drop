@@ -16,6 +16,7 @@ public sealed class VaalforgedDropClientMod : IClientMod
         DropTab tab = _tab = new DropTab(context);
         _subscriptions.Add(context.Net.On<DropState>(m => OnGameThread(() => _tab?.OnState(m)), nameof(DropState)));
         _subscriptions.Add(context.Net.On<DropSaveResult>(m => OnGameThread(() => _tab?.OnSaved(m)), nameof(DropSaveResult)));
+        _subscriptions.Add(context.Net.On<DropPresetAnswer>(m => OnGameThread(() => _tab?.OnPreset(m)), nameof(DropPresetAnswer)));
         if (!AtcTabs.Register(DropProtocol.ModId, ("Vaalforged Drop", tab.Build, tab.Shown, tab.Frame, tab.Closed)))
             context.Logger.Warn("Vaalforged Drop: All The Commands' tab registry has an unexpected shape; no tab.");
     }

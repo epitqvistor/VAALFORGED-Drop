@@ -70,3 +70,17 @@ public sealed record DropModeRequest(int Id, bool FreeMode);
 public sealed record DropSaveRequest(int Id, DropChange[] Changes);
 
 public sealed record DropSaveResult(int Id, bool Success, string Message);
+
+/// <summary>Client to server: what to do with the players' presets.</summary>
+/// <param name="Action">One of <see cref="PresetAction"/>.</param>
+/// <param name="Changes">For Save: the changes not saved yet, which go into the preset on top of the server's chances.</param>
+/// <param name="Replace">For Save: the player agreed to replace a preset of that name.</param>
+public sealed record DropPresetRequest(int Id, string Action, string Name = "", DropChange[]? Changes = null, bool Replace = false);
+
+public static class PresetAction
+{
+    public const string List = "list", Save = "save", Load = "load", Delete = "delete";
+}
+
+/// <summary>Server to client: how it went, and the presets there are now; after Load what the preset holds instead.</summary>
+public sealed record DropPresetAnswer(int Id, string Action, bool Success, string Message, string Name, PresetInfo[]? Presets, DropChange[]? Values = null);

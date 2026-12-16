@@ -1,5 +1,76 @@
 # Changelog — Vaalforged Drop
 
+## [0.17.2] - 2026-12-16
+
+### Fixed
+- Player presets: a long list of presets with long names in other alphabets no longer gets too big to send, which left the
+  window without an answer.
+
+## [0.17.1] - 2026-12-16
+
+### Fixed
+- "Domination" and "T3 Uncommon" no longer break onto a second line, and no name touches its count: the counts of the types
+  are in a column of their own, and small capitals are measured letter by letter on screenshots.
+
+## [0.17.0] - 2026-12-16
+
+### Added
+- **Player presets**: save your chances under a name, and load the ones other players of the server saved. Each is a text
+  file in `data/mods/vaalforged-drop/presets`, with its author's character name: send it to someone, and it is in their
+  list once it is in the same folder of their LocalExile. Loading one fills the table; nothing changes on the server
+  until Save changes. Saving, loading and deleting need what changing the chances needs (`/item`), in free mode.
+
+## [0.16.0] - 2026-12-16
+
+### Changed
+- The table no longer looks the same from top to bottom. A type is a red band with a red arrow and how many scarabs or
+  cards it has in grey; what it opens is further in, in a black well along a red line.
+- A bar under each chance shows how it compares with the highest one, in the groups whose chances are shares.
+
+### Fixed
+- Names with many wide letters (m, w) are measured right, so they are cut before they break onto a second line.
+
+## [0.15.2] - 2026-12-16
+
+### Fixed
+- Borders and thin lines of the tab are no longer missing a side: they were one unit thick, which is less than a pixel at
+  most resolutions. They are two now.
+
+## [0.15.1] - 2026-12-16
+
+### Fixed
+- Small chances such as 0.0000951% no longer break onto a second line: the Chance, Default and Odds columns are wider,
+  in the table and in "What this gives", and the last two no longer touch there.
+- "What this gives" stands apart from its column headings.
+
+## [0.15.0] - 2026-12-16
+
+### Changed
+- The in-game tab is drawn after the approved design: a table with one header line, arrows for what went up or down
+  (gold when you changed it), types that open and close, centred page numbers, a wider panel for the row you edit.
+- **What drops** opens a list of all 16 groups under their sections, with how many changes each holds.
+- The tiers of scarabs and cards are always shown, under "Tier chances"; the types follow under "Types".
+- Type a number straight into the box; it counts as you type. This needs All The Commands 2.5.0. With an older one
+  the box is replaced by "Paste a copied number".
+- The tab has its own images (`client-assets/Art`), so it needs LECE 1.6.11. The drops themselves need no LECE.
+
+## [0.14.0] - 2026-12-15
+
+### Changed
+- The in-game tab matches All The Commands 2.1: black and red, white text, red for what is picked.
+- Layout C: the group is picked from a list above the table (with how many changes each holds), and Loot is a
+  `Vaalforged | Free` switch on the same row. The table has the whole width left of the right panel.
+- The table shows **Chance | Default | Odds**, each in its own column. Default is always filled. A value you changed
+  is gold with + or - against its default; one that moved because of another change (a scarab whose tier you lowered)
+  shows a muted + or -.
+- Scarabs and cards: Chance means the same on every row, the share of all scarab (or card) drops: a tier's share, a
+  type's total, one scarab's tier share times its weight share. Selecting a scarab still edits its weight.
+- Numbered pages (`< 1 2 3 ... >`) under the table; opening a type moves rows to later pages, nothing is cut off.
+- The right panel: six buttons in one row, and "What this gives": the scarabs or cards of the tier or type you click,
+  with their chance and odds, 8 a page with its own pages.
+- Save changes shows how many changes it saves; Reset is "Reset all"; the window's bar says the group and how many
+  changes are not saved.
+
 ## [0.13.1] - 2026-12-15
 
 ### Changed

@@ -2,33 +2,39 @@ using System.Globalization;
 
 namespace Vaalytics.Mods.VaalforgedDrop;
 
+/// <summary>A row of the table: a title over some rows, a type that opens, one of its scarabs or cards, or any other.</summary>
+public enum RowKind { Caption, Type, Child, Plain }
+
 /// <summary>What the tab shows and the changes not saved yet; no game types.</summary>
 public sealed class DropEditor
 {
     public enum SortColumn { None, Chance, Odds, Default }
 
+    /// <param name="Section">The part of the group list it is under.</param>
     /// <param name="Share">The values are shares of a pool; otherwise each is a chance of its own.</param>
     /// <param name="Fixed">The pool is the defaults' total, so changing one share leaves the others' chances as they are.</param>
-    public sealed record Group(string Id, string Title, bool Share, string Line1, string Line2, double Max = 100, bool Fixed = false);
+    public sealed record Group(string Id, string Section, string Title, bool Share, string Line1, string Line2, double Max = 100, bool Fixed = false);
+
+    public static readonly string[] Sections = ["Currency", "Endgame", "Items", "Cards", "Global"];
 
     public static readonly Group[] Groups =
     [
-        new("currency", "Currency", true, "Orbs from monsters, chests and strongboxes.", "Changing one leaves the others as they are.", Fixed: true),
-        new("common", "Common currency", false, "Fewer drops of the commonest orbs and scrolls,", "some of them as stacks. The rest are single."),
-        new("tainted", "Tainted", true, "Tainted currency from Beyond.", "Raising one makes the others a little rarer."),
-        new("chisels", "Maven's Chisels", true, "Which chisel it is when one drops.", "Raising one makes the others a little rarer."),
-        new("astrolabes", "Astrolabes", true, "Which Astrolabe it is when one drops.", "Raising one makes the others a little rarer."),
-        new("embers", "Embers", true, "Which Ember The Black Star drops.", "Raising one makes the others a little rarer."),
-        new("ichors", "Ichors", true, "Which Ichor The Infinite Hunger drops.", "Raising one makes the others a little rarer."),
-        new("bosses", "Bosses", false, "Chance per kill of that boss.", "Replaces the server's own chance."),
-        new("maps", "Maps", false, "Map chances inside maps.", "The map's item quantity counts on top."),
-        new("rarities", "Item rarity", false, "What equipment is when a monster drops it.", "The rest is normal. Item rarity counts on top."),
-        new("uniques", "Uniques", true, "Which unique it is when one drops.", "A whole tier, or one of the rarest."),
-        new("quality", "Quality", false, "Weapons, armour and flasks that drop.", "The rest has no quality."),
-        new("scarabs", "Scarabs", true, "A tier first, then a scarab of it by weight.", "Click a type to open its scarabs."),
-        new("cardTiers", "Card tiers", true, "Which tier it is when a monster in a map", "drops a card. T0 is the chase cards."),
-        new("cardWeights", "Cards", true, "Every card by its tier: open one to change", "a card's weight. It takes only from its tier.", 10000),
-        new("quantity", "Quantity", false, "How much monsters drop. 100% is normal,", "200% is twice as much.", 1000),
+        new("currency", "Currency", "Currency", true, "Orbs from monsters, chests and strongboxes.", "Changing one leaves the others as they are.", Fixed: true),
+        new("common", "Currency", "Common currency", false, "Fewer drops of the commonest orbs and scrolls,", "some of them as stacks. The rest are single."),
+        new("tainted", "Currency", "Tainted", true, "Tainted currency from Beyond.", "Raising one makes the others a little rarer."),
+        new("chisels", "Currency", "Maven's Chisels", true, "Which chisel it is when one drops.", "Raising one makes the others a little rarer."),
+        new("astrolabes", "Currency", "Astrolabes", true, "Which Astrolabe it is when one drops.", "Raising one makes the others a little rarer."),
+        new("embers", "Currency", "Embers", true, "Which Ember The Black Star drops.", "Raising one makes the others a little rarer."),
+        new("ichors", "Currency", "Ichors", true, "Which Ichor The Infinite Hunger drops.", "Raising one makes the others a little rarer."),
+        new("bosses", "Endgame", "Bosses", false, "Chance per kill of that boss.", "Replaces the server's own chance."),
+        new("maps", "Endgame", "Maps", false, "Map chances inside maps.", "The map's item quantity counts on top."),
+        new("rarities", "Items", "Item rarity", false, "What equipment is when a monster drops it.", "The rest is normal. Item rarity counts on top."),
+        new("uniques", "Items", "Uniques", true, "Which unique it is when one drops.", "A whole tier, or one of the rarest."),
+        new("quality", "Items", "Quality", false, "Weapons, armour and flasks that drop.", "The rest has no quality."),
+        new("scarabs", "Endgame", "Scarabs", true, "A tier first, then a scarab of it by weight.", "Click a type to open its scarabs."),
+        new("cardTiers", "Cards", "Card tiers", true, "Which tier it is when a monster in a map", "drops a card. T0 is the chase cards."),
+        new("cardWeights", "Cards", "Cards", true, "Every card by its tier: open one to change", "a card's weight. It takes only from its tier.", 10000),
+        new("quantity", "Global", "Quantity", false, "How much monsters drop. 100% is normal,", "200% is twice as much.", 1000),
     ];
 
     /// <summary>The scarabs' weights; they show in the Scarabs group, by type.</summary>
@@ -51,7 +57,7 @@ public sealed class DropEditor
 
     /// <summary>The group that holds a weight group's tier shares.</summary>
     static string TiersOf(string group) => group == CardWeights ? "cardTiers" : "scarabs";
-    const string TierSection = "Tier chances", OtherSection = "Other";
+    const string TierSection = "Tier chances", TypeSection = "Types", OtherSection = "Other";
 
     /// <summary>The types that come after the others, in this order. Misc. and Horned scarabs are split by what their
     /// map modifier changes: the monsters (enemy) or the rest of the area.</summary>
@@ -62,7 +68,7 @@ public sealed class DropEditor
         "Horned Scarab of Preservation", "Horned Scarab of Awakening", "Horned Scarab of Glittering",
     };
 
-    readonly HashSet<string> _open = [TierSection];
+    readonly HashSet<string> _open = [];
     readonly Dictionary<(string, string), double> _pending = [];
     readonly Dictionary<(string, string), double> _rank = [];
     DropEntry[] _entries = [];
@@ -72,6 +78,7 @@ public sealed class DropEditor
     public DropEntry? Selected { get; private set; }
     public bool Loaded => _entries.Length > 0;
     public int PendingCount => _pending.Count;
+    public IReadOnlyList<DropEntry> Entries => _entries;
     public Group Current => Groups[GroupIndex];
     public SortColumn SortedBy { get; private set; }
     public bool LowestFirst { get; private set; }
@@ -90,13 +97,53 @@ public sealed class DropEditor
             foreach (var section in list.GroupBy(e => SectionOf(e) ?? OtherSection)
                 .OrderBy(s => s.Key == TierSection ? -2 : Array.IndexOf(LastSections, s.Key)).ThenBy(s => s.Key, StringComparer.Ordinal))
             {
-                bool open = _open.Contains(section.Key);
-                result.Add(new(Current.Id, "#" + section.Key, $"{(open ? "[-]" : "[+]")} {section.Key} ({section.Count()})", 0, 0));
-                if (open) result.AddRange(Ordered(section));
+                if (section.Key == TierSection)
+                {
+                    result.Add(Caption(TierSection));
+                    result.AddRange(Ordered(section));
+                    continue;
+                }
+                if (Current.Id == "scarabs" && result.All(e => e.Label != TypeSection)) result.Add(Caption(TypeSection));
+                DropEntry type = new(Current.Id, "#" + section.Key, $"{section.Key} ({section.Count()})", 0, 0);
+                result.Add(type);
+                if (IsOpen(type)) result.AddRange(Ordered(section));
             }
             return result;
         }
     }
+
+    DropEntry Caption(string text) => new(Current.Id, "##" + text, text, 0, 0);
+
+    public static RowKind KindOf(DropEntry e) => IsCaption(e) ? RowKind.Caption : IsHeader(e) ? RowKind.Type : IsWeight(e) ? RowKind.Child : RowKind.Plain;
+
+    /// <summary>A type's name without the number of its items, and that number ("Abyss (5)" is "Abyss" and 5).</summary>
+    public static (string Name, int Count) TypeName(DropEntry type)
+    {
+        int at = type.Label.LastIndexOf(" (", StringComparison.Ordinal);
+        return at > 0 && int.TryParse(type.Label[(at + 2)..].TrimEnd(')'), out int count) ? (type.Label[..at], count) : (type.Label, 0);
+    }
+
+    /// <summary>The highest chance shown for a type and for a plain row: the longest bars. A type's items are measured
+    /// against the types, so their bars add up to its own. 0 in a group whose chances are not shares.</summary>
+    public (double Types, double Plain) TopChances()
+    {
+        if (!Current.Share) return (0, 0);
+        double types = 0, plain = 0;
+        foreach (var e in Visible)
+            if (KindOf(e) == RowKind.Type) types = Math.Max(types, Chance(e) ?? 0);
+            else if (KindOf(e) == RowKind.Plain) plain = Math.Max(plain, Chance(e) ?? 0);
+        return (types, plain);
+    }
+
+    /// <summary>What stands after a caption.</summary>
+    public string Note(DropEntry caption) => caption.Label switch
+    {
+        TierSection => $"total {ChanceText(_entries.Where(e => e.Group == caption.Group).Sum(Value))}",
+        TypeSection => $"{Visible.Count(e => KindOf(e) == RowKind.Type)} types - scarabs of the type, all tiers",
+        _ => "",
+    };
+
+    public bool IsOpen(DropEntry type) => _open.Contains(type.Key[1..]);
 
     /// <summary>Highest first; again for lowest first; a third time for the usual order.</summary>
     public void Sort(SortColumn by)
@@ -113,7 +160,9 @@ public sealed class DropEditor
     void Reorder()
     {
         _rank.Clear();
-        foreach (var e in _entries) _rank[(e.Group, e.Key)] = SortedBy == SortColumn.Default ? e.Default : Value(e);
+        // By what the columns show: for scarabs and cards their chance, not the raw weight (a type mixes tiers).
+        foreach (var e in _entries)
+            _rank[(e.Group, e.Key)] = SortedBy == SortColumn.Default ? DefaultChance(e) ?? e.Default : Chance(e) ?? Value(e);
     }
 
     /// <summary>Takes the server's values; changes not saved yet stay.</summary>
@@ -124,7 +173,7 @@ public sealed class DropEditor
             if (entries.FirstOrDefault(e => (e.Group, e.Key) == key) is not { } e || e.Value == _pending[key]) _pending.Remove(key);
         Reorder();
         if (Selected is { } old) Selected = entries.FirstOrDefault(e => e.Group == old.Group && e.Key == old.Key);
-        Selected ??= Visible.FirstOrDefault();
+        Selected ??= Visible.FirstOrDefault(e => !IsHeader(e));
     }
 
     public void SelectGroup(int index)
@@ -138,8 +187,11 @@ public sealed class DropEditor
     public static Group Of(DropEntry e) => Groups.First(g => g.Id == GroupOf(e.Group));
     static string GroupOf(string group) => group == ScarabWeights ? "scarabs" : group;
 
-    /// <summary>A row that names a section: clicking it opens or closes the section.</summary>
+    /// <summary>A row that stands for others: a type, which a click opens or closes, or a caption.</summary>
     public static bool IsHeader(DropEntry e) => e.Key.StartsWith('#');
+
+    /// <summary>A title over rows that are always there.</summary>
+    public static bool IsCaption(DropEntry e) => e.Key.StartsWith("##", StringComparison.Ordinal);
 
     static string? SectionOf(DropEntry e) => e.Group switch
     {
@@ -158,10 +210,12 @@ public sealed class DropEditor
         return name.IndexOf(" Scarab", StringComparison.Ordinal) is > 0 and var at ? name[..at] : OtherSection;
     }
     public int Pages(int rows) => Math.Max(1, (Visible.Count + rows - 1) / rows);
+    public void GoTo(int page, int rows) => Page = Math.Clamp(page, 0, Pages(rows) - 1);
     public void Turn(int by, int rows) => Page = Math.Clamp(Page + by, 0, Pages(rows) - 1);
     public DropEntry? Row(int row, int rows) => row >= 0 && row < rows ? Visible.ElementAtOrDefault(Page * rows + row) : null;
     public void Select(DropEntry entry)
     {
+        if (IsCaption(entry)) return;
         if (!IsHeader(entry)) Selected = entry;
         else if (!_open.Remove(entry.Key[1..])) _open.Add(entry.Key[1..]);
     }
@@ -193,6 +247,18 @@ public sealed class DropEditor
         else _pending[(e.Group, e.Key)] = e.Default;
     }
 
+    /// <summary>Puts a preset in place of everything, to be looked at and then saved: what it does not name goes back to
+    /// its default. Gives how many of its chances the mod has, and how many it does not.</summary>
+    public (int Used, int Unknown) UsePreset(IReadOnlyList<DropChange> values)
+    {
+        ResetAll();
+        var mine = _entries.ToDictionary(e => (e.Group, e.Key));
+        int used = 0;
+        foreach (var v in values)
+            if (mine.TryGetValue((v.Group, v.Key), out var e)) { Set(e, v.Value); used++; }
+        return (used, values.Count - used);
+    }
+
     public void ResetAll() { foreach (var e in _entries) Reset(e); }
     public void Undo() => _pending.Clear();
 
@@ -222,25 +288,99 @@ public sealed class DropEditor
 
     /// <summary>The chance that a scarab or card that drops is this one (or, for a section, one of these): its tier's share
     /// of the tiers times its share of its tier. Null for anything else.</summary>
-    public double? ScarabChance(DropEntry e)
+    public double? ScarabChance(DropEntry e) => ScarabChance(e, Value);
+
+    double? ScarabChance(DropEntry e, Func<DropEntry, double> value)
     {
         if (IsHeader(e))
         {
-            string group = e.Group == "scarabs" ? ScarabWeights : e.Group;
-            return e.Key == "#" + TierSection || group is not (ScarabWeights or CardWeights) ? null
-                : _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]).Sum(x => ScarabChance(x) ?? 0);
+            string group = WeightsOf(e.Group);
+            return IsCaption(e) || group is not (ScarabWeights or CardWeights) ? null
+                : _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]).Sum(x => ScarabChance(x, value) ?? 0);
         }
         if (!IsWeight(e)) return null;
-        var weights = _entries.Where(x => x.Group == e.Group && x.Pool == e.Pool).Sum(Value);
+        var weights = _entries.Where(x => x.Group == e.Group && x.Pool == e.Pool).Sum(value);
         if (weights <= 0) return 0;
         var tiers = _entries.Where(x => x.Group == TiersOf(e.Group)).ToList();
-        double total = tiers.Sum(Value);
+        double total = tiers.Sum(value);
         // Without its tier (an older server): its share of all of them.
-        double tier = e.Pool is null ? 1 : total <= 0 ? 0 : tiers.Where(t => t.Key == e.Pool).Sum(Value) / total;
-        return tier * Value(e) / weights;
+        double tier = e.Pool is null ? 1 : total <= 0 ? 0 : tiers.Where(t => t.Key == e.Pool).Sum(value) / total;
+        return tier * value(e) / weights;
+    }
+
+    /// <summary>The weight group whose tiers a group holds ("scarabs" -> scarab weights), or the group itself.</summary>
+    static string WeightsOf(string group) => group switch { "scarabs" => ScarabWeights, "cardTiers" => CardWeights, _ => group };
+
+    /// <summary>What the Chance column shows, in percent. For scarabs and cards it is the same on every row: the share
+    /// of all of them that drop (a tier's share; a type's or one scarab's chance). Elsewhere the value itself.</summary>
+    public double? Chance(DropEntry e) => ChanceOf(e, Value);
+
+    /// <summary><see cref="Chance"/> with every value at its default.</summary>
+    public double? DefaultChance(DropEntry e) => ChanceOf(e, x => x.Default);
+
+    double? ChanceOf(DropEntry e, Func<DropEntry, double> value)
+    {
+        if (ScarabChance(e, value) is { } share) return share * 100;
+        if (IsHeader(e)) return null;
+        if (e.Group is "scarabs" or "cardTiers")
+        {
+            double total = _entries.Where(x => x.Group == e.Group).Sum(value);
+            return total <= 0 ? 0 : value(e) / total * 100;
+        }
+        return value(e);
+    }
+
+    /// <summary>+1 when the chance is above its default, -1 below, 0 the same (or no chance).</summary>
+    public int Trend(DropEntry e)
+    {
+        if (Chance(e) is not { } now || DefaultChance(e) is not { } then) return 0;
+        double gap = now - then;
+        return Math.Abs(gap) <= 1e-9 * Math.Max(1, Math.Abs(then)) ? 0 : Math.Sign(gap);
+    }
+
+    /// <summary>Changes not saved yet in a group (Scarabs counts the scarabs' weights too).</summary>
+    public int ChangedIn(int groupIndex) =>
+        groupIndex < 0 || groupIndex >= Groups.Length ? 0 : _pending.Keys.Count(k => GroupOf(k.Item1) == Groups[groupIndex].Id);
+
+    /// <summary>The scarabs or cards a tier row or a type's header stands for, highest chance first; nothing for others.</summary>
+    public IReadOnlyList<DropEntry> Gives(DropEntry e)
+    {
+        IEnumerable<DropEntry> found;
+        if (IsHeader(e))
+        {
+            if (IsCaption(e)) return [];
+            string group = WeightsOf(e.Group);
+            found = _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]);
+        }
+        else if (e.Group is "scarabs" or "cardTiers")
+            found = _entries.Where(x => x.Group == WeightsOf(e.Group) && x.Pool == e.Key);
+        else return [];
+        return [.. found.OrderByDescending(x => ScarabChance(x) ?? 0)];
+    }
+
+    /// <summary>A computed chance, short: three significant digits (two at most after a whole number), no exponent.</summary>
+    public static string ChanceText(double v)
+    {
+        if (v <= 0 || !double.IsFinite(v)) return "0%";
+        int decimals = Math.Clamp(2 - (int)Math.Floor(Math.Log10(v)), 0, 8);
+        if (v >= 1) decimals = Math.Min(decimals, 2);
+        double rounded = Math.Round(v, decimals, MidpointRounding.AwayFromZero);
+        return rounded.ToString("0." + new string('#', Math.Max(decimals, 1)), CultureInfo.InvariantCulture) + "%";
     }
 
     public static string Percent(double v) => v.ToString("0.##############", CultureInfo.InvariantCulture) + "%";
+
+    /// <summary>The current value as the number box holds it.</summary>
+    public string NumberText(DropEntry e) => Value(e).ToString("0.##############", CultureInfo.InvariantCulture);
+
+    /// <summary>What a row is, for the panel that edits it.</summary>
+    public static string Help(Group group, DropEntry? e) => e?.Group switch
+    {
+        "scarabs" => "Scarab tier. A tier is rolled first, then a scarab of that tier by weight.",
+        ScarabWeights => $"A scarab of the {e.Pool ?? "same"} tier. Raising its weight takes from the others of that tier.",
+        "cardTiers" => "Card tier. A tier is rolled first, then a card of that tier by weight.",
+        _ => $"{group.Line1} {group.Line2}",
+    };
 
     /// <summary>A number as a person writes it ("0,5 %", "0.5"), or null; <see cref="Set"/> keeps it within its group's limit.</summary>
     public static double? Parse(string? text) =>
@@ -248,4 +388,45 @@ public sealed class DropEditor
         && v >= 0 ? v : null;
 
     static double Round(double v) => v == 0 ? 0 : double.Parse(v.ToString("G4", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+}
+
+/// <summary>One button of a numbered pager: a page (1-based), or a gap ("...") where pages are skipped.</summary>
+public readonly record struct PageSlot(int Page, bool Gap);
+
+/// <summary>Which page numbers a pager with a fixed number of buttons shows (as All The Commands' PageStrip): the first,
+/// the last, the current page and its neighbours, and a gap wherever pages are skipped. One page: no pager.</summary>
+public static class DropPages
+{
+    public static IReadOnlyList<PageSlot> Slots(int page, int pages, int buttons)
+    {
+        if (pages <= 1) return [];
+        page = Math.Clamp(page, 1, pages);
+        if (pages <= buttons || buttons < 5) return [.. Enumerable.Range(1, Math.Min(pages, Math.Max(buttons, 1))).Select(Number)];
+        var slots = new List<PageSlot>(buttons);
+        if (page <= buttons - 3)
+        {
+            slots.AddRange(Enumerable.Range(1, buttons - 2).Select(Number));
+            slots.Add(Gap);
+            slots.Add(Number(pages));
+        }
+        else if (page >= pages - (buttons - 4))
+        {
+            slots.Add(Number(1));
+            slots.Add(Gap);
+            slots.AddRange(Enumerable.Range(pages - (buttons - 3), buttons - 2).Select(Number));
+        }
+        else
+        {
+            int around = (buttons - 5) / 2;
+            slots.Add(Number(1));
+            slots.Add(Gap);
+            slots.AddRange(Enumerable.Range(page - around, 2 * around + 1).Select(Number));
+            slots.Add(Gap);
+            slots.Add(Number(pages));
+        }
+        return slots;
+    }
+
+    static PageSlot Number(int page) => new(page, false);
+    static readonly PageSlot Gap = new(0, true);
 }
