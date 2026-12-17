@@ -11,8 +11,9 @@ public static class DropProtocol
 public sealed record DropStateRequest(int Id);
 
 /// <summary>One chance, in percent. <paramref name="Group"/> and <paramref name="Key"/> are its place in settings.json.</summary>
-/// <param name="Pool">For a scarab, its tier: the chance of a scarab is its tier's chance times its share of the tier.</param>
-public sealed record DropEntry(string Group, string Key, string Label, double Value, double Default, string? Pool = null);
+/// <param name="Pool">For a scarab, a card or a unique, its tier: the chance of a scarab is its tier's chance times its share of the tier.</param>
+/// <param name="Type">For a unique, its type ("Belts").</param>
+public sealed record DropEntry(string Group, string Key, string Label, double Value, double Default, string? Pool = null, string? Type = null);
 
 /// <summary>Server to client: every chance, or why not. A message may carry 64 KB at most, so a long list comes in
 /// <paramref name="Parts"/> messages of the same <paramref name="Id"/>, numbered by <paramref name="Part"/> from 0.</summary>

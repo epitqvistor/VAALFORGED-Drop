@@ -3,4 +3,9 @@
   <!-- Project mod. Builds through Directory.Build.props (projects/Directory.Build.props here, mods/Directory.Build.props in
        LocalExile-Mods) against LocalExile's GameServer.Modding, Gateway, Core and Game module, into <id>.dll. -->
 
+  <!-- This version's defaults: an update keeps the installed settings.json, old names and defaults included. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\settings.json" LogicalName="settings.json" />
+  </ItemGroup>
+
 </Project>

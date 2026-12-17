@@ -1,0 +1,261 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Drop.Tests;
+
+/// <summary>What settings.json declares about uniques.</summary>
+static class UniqueSettings
+{
+    static readonly JsonElement Settings = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "mods", "vaalforged-drop", "settings.json")))
+        .RootElement.GetProperty("settings");
+
+    static string Root()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "mods.json"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new DirectoryNotFoundException("mods.json");
+    }
+
+    public static Dictionary<string, double> Defaults(string group) =>
+        Settings.GetProperty(group).GetProperty("default").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble());
+    public static string[] Keys(string group) => [.. Defaults(group).Keys];
+    public static double Max(string group) => Settings.GetProperty(group).GetProperty("value").GetProperty("max").GetDouble();
+    public static int MaxItems(string group) => Settings.GetProperty(group).GetProperty("maxItems").GetInt32();
+}
+
+/// <summary>The Uniques group: all, the tiers, then the types under their titles, each with its uniques.</summary>
+public class UniqueTests
+{
+    static DropEntry Tier(int n, double share) => new("uniques", $"Tier {n}", UniqueSorts.TierNames[$"Tier {n}"], share, share);
+    static DropEntry Type(string name) => new("uniqueTypes", name, name, 100, 100);
+    static DropEntry Unique(string name, int tier, string type) => new("uniqueItems", name, name, 100, 100, $"Tier {tier}", type);
+
+    /// <summary>T0 20 % (two belts), T5 80 % (a belt, a jewel and two rings).</summary>
+    static DropEditor Editor()
+    {
+        var editor = new DropEditor();
+        editor.Load([Tier(0, 20), Tier(5, 80), Type(UniqueSorts.All), Type("Belts"), Type("Rings"), Type("Jewels"),
+            Unique("Wurm's Molt", 5, "Belts"), Unique("Mageblood", 0, "Belts"), Unique("Headhunter", 0, "Belts"),
+            Unique("Ring A", 5, "Rings"), Unique("Ring B", 5, "Rings"), Unique("Jewel", 5, "Jewels")]);
+        editor.SelectGroup(Array.FindIndex(DropEditor.Groups, g => g.Id == "uniques"));
+        return editor;
+    }
+
+    static DropEntry Find(DropEditor editor, string key) => editor.Entries.First(e => e.Key == key);
+    static double Chance(DropEditor editor, string key) => Math.Round(editor.Chance(Find(editor, key))!.Value, 6);
+
+    [Fact]
+    public void Rows_AllThenTiersThenTypesUnderTheirTitles()
+    {
+        var editor = Editor();
+        Assert.Equal([UniqueSorts.All, "Tier chances", "T0 Ultra rare", "T5 Most common", "Jewellery", "Belts", "Rings", "Flasks and jewels", "Jewels"],
+            editor.Visible.Select(e => e.Label));
+        Assert.Equal([RowKind.Plain, RowKind.Caption, RowKind.Plain, RowKind.Plain, RowKind.Caption, RowKind.Type, RowKind.Type, RowKind.Caption, RowKind.Type],
+            editor.Visible.Select(DropEditor.KindOf));
+        Assert.Equal(("Belts", 3), editor.NameOf(Find(editor, "Belts")));
+        Assert.Equal("5 uniques", editor.Note(editor.Visible[4]));
+        Assert.Equal(UniqueSorts.All, editor.Selected!.Key);
+    }
+
+    [Fact]
+    public void AType_OpensToItsUniquesRarestFirst_AndIsTheRowToEdit()
+    {
+        var editor = Editor();
+        editor.Click(5, 20);
+        Assert.Equal(["Headhunter", "Mageblood", "Wurm's Molt"], editor.Visible.Where(e => DropEditor.KindOf(e) == RowKind.Child).Select(e => e.Key));
+        Assert.Equal("Belts", editor.Selected!.Key);
+        editor.Click(5, 20);
+        Assert.DoesNotContain(editor.Visible, e => DropEditor.KindOf(e) == RowKind.Child);
+        Assert.Equal("Belts", editor.Selected!.Key);
+    }
+
+    [Fact]
+    public void Defaults_AddUpToAll()
+    {
+        var editor = Editor();
+        Assert.Equal(100, Chance(editor, UniqueSorts.All));
+        Assert.Equal("as usual", editor.Odds(Find(editor, UniqueSorts.All)));
+        Assert.Equal((20, 80), (Chance(editor, "Tier 0"), Chance(editor, "Tier 5")));
+        Assert.Equal((40, 40, 20), (Chance(editor, "Belts"), Chance(editor, "Rings"), Chance(editor, "Jewels")));
+        Assert.Equal((10, 20), (Chance(editor, "Mageblood"), Chance(editor, "Wurm's Molt")));
+        Assert.All(editor.Entries, e => Assert.Equal(0, editor.Trend(e)));
+    }
+
+    /// <summary>The players' complaint: a type can be turned off, and nothing else gets more common for it.</summary>
+    [Fact]
+    public void ATypeTurnedOff_NeverDrops_AndLeavesTheOthersAsTheyAre()
+    {
+        var editor = Editor();
+        editor.Set(Find(editor, "Belts"), 0);
+        Assert.Equal((0, 0, 0), (Chance(editor, "Belts"), Chance(editor, "Mageblood"), Chance(editor, "Wurm's Molt")));
+        Assert.Equal("never", editor.Odds(Find(editor, "Mageblood")));
+        Assert.Equal((40, 20, 20), (Chance(editor, "Rings"), Chance(editor, "Ring A"), Chance(editor, "Jewels")));
+        Assert.Equal(60, Chance(editor, UniqueSorts.All));
+        Assert.Equal("x0.6", editor.Odds(Find(editor, UniqueSorts.All)));
+        Assert.Equal((-1, 0), (editor.Trend(Find(editor, "Mageblood")), editor.Trend(Find(editor, "Ring A"))));
+    }
+
+    [Fact]
+    public void Rates_OfAllATierATypeAndAUnique_Multiply()
+    {
+        var editor = Editor();
+        editor.Set(Find(editor, UniqueSorts.All), 50);
+        editor.Set(Find(editor, "Tier 0"), 40);
+        editor.Set(Find(editor, "Belts"), 50);
+        editor.Set(Find(editor, "Mageblood"), 1000);
+        Assert.Equal(10 * 0.5 * 2 * 0.5 * 10, Chance(editor, "Mageblood"));
+        Assert.Equal(10 * 0.5 * 2 * 0.5, Chance(editor, "Headhunter"));
+        Assert.Equal(20 * 0.5, Chance(editor, "Ring A"));
+        Assert.Equal(4, editor.ChangedIn(editor.GroupIndex));
+    }
+
+    [Fact]
+    public void Limits_AreTheSettingsOwn()
+    {
+        foreach (string group in new[] { "uniques", "uniqueTypes", "uniqueItems" }) Assert.Equal(UniqueSettings.Max(group), DropEditor.MaxOf(group));
+        var editor = Editor();
+        editor.Set(Find(editor, "Mageblood"), 5e7);
+        editor.Set(Find(editor, "Tier 0"), 500);
+        Assert.Equal((1_000_000, 100), (editor.Value(Find(editor, "Mageblood")), editor.Value(Find(editor, "Tier 0"))));
+    }
+
+    [Fact]
+    public void Gives_TheUniquesOfATierOrAType()
+    {
+        var editor = Editor();
+        Assert.Equal(["Headhunter", "Mageblood"], editor.Gives(Find(editor, "Tier 0")).Select(e => e.Key));
+        Assert.Equal("Wurm's Molt", editor.Gives(Find(editor, "Belts"))[0].Key);
+        Assert.Empty(editor.Gives(Find(editor, "Mageblood")));
+        Assert.Equal("unique", editor.ItemWord);
+    }
+
+    [Fact]
+    public void Sort_OrdersTheTypesAndWhatTheyOpen()
+    {
+        var editor = Editor();
+        editor.Click(5, 20);
+        editor.Set(Find(editor, "Rings"), 1000);
+        editor.Sort(DropEditor.SortColumn.Chance);
+        Assert.Equal([UniqueSorts.All, "Tier chances", "T5 Most common", "T0 Ultra rare", "Jewellery", "Rings", "Belts", "Wurm's Molt"], editor.Visible.Take(8).Select(e => e.Label));
+        Assert.Equal(400, editor.TopChances().Types, 6);
+        Assert.Equal(80 * (20 + 400 + 20) / 80.0, editor.TopChances().Plain, 6); // the tiers only, not "All uniques"
+    }
+
+    [Fact]
+    public void NoUniquesFromTheServer_ATierIsWhatItIsSetTo()
+    {
+        var editor = new DropEditor();
+        editor.Load([Tier(0, 1), Tier(5, 99)]);
+        Assert.Equal(99, Chance(editor, "Tier 5"));
+        editor.SelectGroup(Array.FindIndex(DropEditor.Groups, g => g.Id == "uniques"));
+        Assert.Equal(3, editor.Visible.Count);
+    }
+
+    // ---- what settings.json declares ----
+
+    [Fact]
+    public void Settings_HaveEveryTierAndTypeOnce_AndRoomToSaveThemAll()
+    {
+        Assert.Equal(UniqueSorts.TierNames.Keys, UniqueSettings.Keys("uniques"));
+        Assert.Equal(UniqueSorts.Families.SelectMany(f => f.Types).Prepend(UniqueSorts.All).Order(), UniqueSettings.Keys("uniqueTypes").Order());
+        Assert.Equal(100, UniqueSettings.Defaults("uniques").Values.Sum(), 2);
+        Assert.All(UniqueSettings.Defaults("uniqueItems").Concat(UniqueSettings.Defaults("uniqueTypes")), d => Assert.Equal(100, d.Value));
+        Assert.Equal(675, UniqueSettings.Keys("uniqueItems").Length);
+        foreach (string group in new[] { "uniques", "uniqueTypes", "uniqueItems" }) Assert.True(UniqueSettings.Keys(group).Length <= UniqueSettings.MaxItems(group));
+    }
+
+    [Theory]
+    [InlineData("Two Hand Axe", "Axes")]
+    [InlineData("Warstaff", "Staves")]
+    [InlineData("Rune Dagger", "Daggers")]
+    [InlineData("AbyssJewel", "Jewels")]
+    [InlineData("Currency", null)]
+    public void Classes_HaveTheirType(string itemClass, string? type)
+    {
+        Assert.Equal(type, UniqueSorts.TypeOfClass(itemClass));
+        if (type is not null) Assert.Contains(type, UniqueSorts.Families.SelectMany(f => f.Types));
+    }
+
+    [Fact]
+    public void Tiers_TheChaseUniquesByName_TheRestAsTheServerHasThem()
+    {
+        Assert.Equal("Tier 0", UniqueSorts.TierOf("Mageblood", 0));
+        Assert.Equal("Tier 1", UniqueSorts.TierOf("Tidebreaker", 1));
+        Assert.Equal("Tier 2", UniqueSorts.TierOf("Soul Ascension", 1));
+        Assert.Equal("Tier 4", UniqueSorts.TierOf("Wurm's Molt", 4));
+        Assert.Equal("T4", UniqueSorts.Short("Tier 4"));
+    }
+
+    // ---- presets and settings of 0.18.0 and before ----
+
+    [Fact]
+    public void AnOldPreset_ItsMagebloodChanceIsARateNow()
+    {
+        var (_, values, error) = DropPresets.Parse("[uniques]\nMageblood = 0.0055556\nTidebreaker = 0\nTier 5 = 20\nHeadhunter = 0.00055556\n");
+        Assert.Null(error);
+        Assert.Equal([new("uniqueItems", "Mageblood", 1000), new("uniqueItems", "Tidebreaker", 0), new("uniques", "Tier 5", 20), new DropChange("uniqueItems", "Headhunter", 100)], values);
+    }
+
+    [Fact]
+    public void APresetThatSaysBoth_TheRateCounts()
+    {
+        var values = DropPresets.Parse("[uniques]\nMageblood = 0.0055556\n[uniqueItems]\nMageblood = 250\n").Values;
+        Assert.Equal([new DropChange("uniqueItems", "Mageblood", 250)], values);
+    }
+
+    [Fact]
+    public void APreset_FillsTheTable()
+    {
+        var editor = Editor();
+        Assert.Equal((3, 0), editor.UsePreset(DropPresets.Parse("[uniqueTypes]\nBelts = 0\nAll uniques = 50\n[uniqueItems]\nRing A = 300\n").Values));
+        Assert.Equal((0, 30), (Chance(editor, "Belts"), Chance(editor, "Ring A")));
+    }
+}
+
+/// <summary>An update keeps the installed settings.json and adds to it, so the older version's names and defaults are in it.</summary>
+public class UpgradeTests
+{
+    static JsonObject Own => DropDefaults.Of(DropDefaults.Declared());
+
+    /// <summary>The upgrade of values as the server has them: read back from text.</summary>
+    static JsonObject Upgrade(JsonObject values, JsonObject installed) => Read(DropDefaults.Upgrade(Read(values), Read(installed), Own));
+    static JsonObject Read(JsonObject o) => JsonNode.Parse(o.ToJsonString())!.AsObject();
+    static void Same(JsonObject expected, JsonObject got) => Assert.True(JsonNode.DeepEquals(Read(expected), got));
+
+    /// <summary>The installed defaults after 0.18.0 was updated: the names are among the tiers.</summary>
+    static JsonObject Merged()
+    {
+        var merged = Own;
+        (merged["uniques"]!["Mageblood"], merged["uniques"]!["Tidebreaker"]) = (0.00055556, 0.00588235);
+        merged["currency"]!["Divine Orb"] = 77;
+        return merged;
+    }
+
+    [Fact]
+    public void NothingSet_IsThisVersionsDefaults() =>
+        Same(Own, Upgrade(Merged(), Merged()));
+
+    [Fact]
+    public void WhatThePlayerSet_Stays_AndAnOldChanceBecomesARate()
+    {
+        var values = Merged();
+        (values["freeMode"], values["uniques"]!["Tier 5"], values["uniques"]!["Mageblood"], values["uniqueTypes"]!["Belts"], values["maps"]!["boss"]) =
+            (true, 20, 0.0055556, 0, 0.5);
+        var expected = Own;
+        (expected["freeMode"], expected["uniques"]!["Tier 5"], expected["uniqueItems"]!["Mageblood"], expected["uniqueTypes"]!["Belts"], expected["maps"]!["boss"]) =
+            (true, 20, 1000, 0, 0.5);
+        Same(expected, Upgrade(values, Merged()));
+    }
+
+    [Fact]
+    public void SettingsSavedBeforeThereWereTypes_AreFilledIn()
+    {
+        var values = Own;
+        values["uniques"] = new JsonObject { ["Tier 2"] = 1, ["Tier 3"] = 8, ["Headhunter"] = 0 };
+        values.Remove("uniqueTypes");
+        values.Remove("uniqueItems");
+        var expected = Own;
+        expected["uniqueItems"]!["Headhunter"] = 0;
+        Same(expected, Upgrade(values, Own));
+    }
+}

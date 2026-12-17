@@ -1,0 +1,85 @@
+namespace Vaalytics.Mods.VaalforgedDrop;
+
+/// <summary>The uniques as the settings and the tab sort them: a tier says how rare one is, a type what it is. Free of
+/// game types.</summary>
+public static class UniqueSorts
+{
+    /// <summary>The settings: each tier's share, each type's rate and each unique's, the rates in percent of the usual.</summary>
+    public const string Tiers = "uniques", Types = "uniqueTypes", Items = "uniqueItems";
+
+    /// <summary>The rate of every unique at once; it is with the types.</summary>
+    public const string All = "All uniques";
+
+    /// <summary>The tiers by their key in the settings, the rarest first, as the tab names them.</summary>
+    public static readonly Dictionary<string, string> TierNames = new(StringComparer.Ordinal)
+    {
+        ["Tier 0"] = "T0 Ultra rare", ["Tier 1"] = "T1 Very rare", ["Tier 2"] = "T2 Rare",
+        ["Tier 3"] = "T3 Uncommon", ["Tier 4"] = "T4 Common", ["Tier 5"] = "T5 Most common",
+    };
+
+    /// <summary>"Tier 3" as a unique's row says it: "T3".</summary>
+    public static string Short(string tier) => tier.Length > 0 ? $"T{tier[^1]}" : "";
+
+    /// <summary>The types under the titles the tab has them.</summary>
+    public static readonly (string Title, string[] Types)[] Families =
+    [
+        ("Jewellery", ["Amulets", "Belts", "Rings"]),
+        ("Armour", ["Body armours", "Boots", "Gloves", "Helmets", "Quivers", "Shields"]),
+        ("Weapons", ["Axes", "Bows", "Claws", "Daggers", "Maces", "Sceptres", "Staves", "Swords", "Wands"]),
+        ("Flasks and jewels", ["Flasks", "Jewels", "Tinctures"]),
+    ];
+
+    /// <summary>The type of an item class ("Two Hand Axe" is one of the Axes), or null for a class no type has.</summary>
+    public static string? TypeOfClass(string itemClass) => itemClass switch
+    {
+        "Amulet" => "Amulets",
+        "Belt" => "Belts",
+        "Ring" => "Rings",
+        "Body Armour" => "Body armours",
+        "Boots" => "Boots",
+        "Gloves" => "Gloves",
+        "Helmet" => "Helmets",
+        "Quiver" => "Quivers",
+        "Shield" => "Shields",
+        "One Hand Axe" or "Two Hand Axe" => "Axes",
+        "Bow" => "Bows",
+        "Claw" => "Claws",
+        "Dagger" or "Rune Dagger" => "Daggers",
+        "One Hand Mace" or "Two Hand Mace" => "Maces",
+        "Sceptre" => "Sceptres",
+        "Staff" or "Warstaff" => "Staves",
+        "One Hand Sword" or "Thrusting One Hand Sword" or "Two Hand Sword" => "Swords",
+        "Wand" => "Wands",
+        "LifeFlask" or "ManaFlask" or "HybridFlask" or "UtilityFlask" or "UtilityFlaskCritical" => "Flasks",
+        "Jewel" or "AbyssJewel" => "Jewels",
+        "Tincture" => "Tinctures",
+        _ => null,
+    };
+
+    /// <summary>The T0 and the T1 uniques. The rest of the server's T0 and T1 count as Tier 2.</summary>
+    static readonly string[]
+        UltraRare = ["Mageblood", "Headhunter", "Kalandra's Touch", "Defiance of Destiny", "The Squire", "Bino's Kitchen Knife", "Bloodseeker",
+            "Divinarius", "Ephemeral Edge", "Essentia Sanguis", "Jiquani's Potential", "Lioneye's Glare", "Marohi Erqi", "Rakiata's Dance",
+            "Soul Taker", "Varunastra", "Voltaxic Rift"],
+        VeryRare = ["Abberath's Hooves", "Arakaali's Fang", "Dialla's Malefaction", "Eclipse Solaris", "Garukhan's Flight", "Gruthkul's Pelt",
+            "Kitava's Feast", "Light of Lunaris", "Martyr of Innocence", "Ralakesh's Impatience", "Ryslatha's Coil", "Shade of Solaris",
+            "Sin's Rebirth", "The Brine Crown", "Tidebreaker", "Tukohama's Fortress", "Zerphi's Last Breath"];
+
+    static readonly HashSet<string> T0 = new(UltraRare, StringComparer.OrdinalIgnoreCase), T1 = new(VeryRare, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The tier of a unique the server has in its tier <paramref name="serverTier"/> (0 to 5).</summary>
+    public static string TierOf(string name, int serverTier) => $"Tier {(T0.Contains(name) ? 0 : T1.Contains(name) ? 1 : Math.Max(2, serverTier))}";
+
+    /// <summary>How often a unique drops against the usual: its tier's share against that tier's default, times the rates.</summary>
+    public static double Rate(double tierShare, double tierDefault, double type, double item, double all) =>
+        tierDefault <= 0 ? 0 : tierShare / tierDefault * (type / 100) * (item / 100) * (all / 100);
+
+    /// <summary>Until 0.18.0 the T0 and T1 uniques had chances of their own among the tiers. A preset or settings from then
+    /// say the same with a rate: ten times that chance is 1000%.</summary>
+    public static DropChange? FromOld(string group, string key, double value)
+    {
+        if (group != Tiers || (T0.Contains(key) ? 0.00055556 : T1.Contains(key) ? 0.00588235 : 0) is not (> 0 and var usual)) return null;
+        double rate = double.Parse((value / usual * 100).ToString("G4", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
+        return new(Items, key, Math.Clamp(rate, 0, DropEditor.MaxOf(Items)));
+    }
+}

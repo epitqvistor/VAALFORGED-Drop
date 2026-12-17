@@ -107,7 +107,7 @@ public sealed class DropPresets(string folder)
         var text = new StringBuilder();
         void Line(string line = "") => text.Append(line).Append("\r\n");
         Line("# A Vaalforged Drop preset. To use it, put this file in data\\mods\\vaalforged-drop\\presets of your LocalExile.");
-        Line("# Chances are in percent; scarabWeights and cardWeights are weights. What is not here is as in the Vaalforged loot.");
+        Line("# Chances are in percent; scarabWeights and cardWeights are weights, uniqueTypes and uniqueItems percent of the usual. What is not here is as in the Vaalforged loot.");
         Line($"author = {CleanAuthor(author)}");
         foreach (var group in values.GroupBy(v => v.Group))
         {
@@ -141,7 +141,9 @@ public sealed class DropPresets(string folder)
             if (DropEditor.Parse(value) is not { } v || !double.IsFinite(v)) return (author, [], $"Line {number}: \"{Short(value)}\" is not a number.");
             values[(group, key)] = v;
         }
-        return (author, [.. values.Select(v => new DropChange(v.Key.Item1, v.Key.Item2, v.Value))], null);
+        // A rate said outright counts over one an old chance stands for.
+        return (author, [.. values.Select(v => UniqueSorts.FromOld(v.Key.Item1, v.Key.Item2, v.Value) ?? new DropChange(v.Key.Item1, v.Key.Item2, v.Value))
+            .GroupBy(c => (c.Group, c.Key)).Select(g => g.Count() == 1 ? g.First() : new(g.Key.Group, g.Key.Key, values[g.Key]))], null);
     }
 
     static string CleanAuthor(string author)

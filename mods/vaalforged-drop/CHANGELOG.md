@@ -1,5 +1,26 @@
 # Changelog — Vaalforged Drop
 
+## [0.19.1] - 2026-12-16
+
+### Fixed
+- After an update from an older version the unique names were still listed among the tiers, with 0%. Updating keeps the
+  installed settings.json; the mod now takes its defaults from the copy built into it, so defaults changed by a later
+  version count too.
+
+## [0.19.0] - 2026-12-16
+
+### Added
+- **Types of uniques**: 21 of them, from Belts and Rings to Jewels, under Jewellery, Armour, Weapons, and Flasks and jewels.
+  Click a type to see its uniques, and set how often it drops: Never drop turns the whole type off.
+- **A drop rate for each of 675 uniques**, and one for **All uniques** at once. 100% is as usual, 200% twice as often, 0% never.
+
+### Changed
+- The unique tiers (T0 Ultra rare to T5 Most common) are on their own above the types, no longer mixed with names.
+- Changing a tier, a type or a unique leaves the chances of the others as they are: less of it means fewer uniques, not more
+  of the rest. The defaults drop as before.
+- The name of what never drops is dimmed.
+- Chances of single T0 and T1 uniques from older settings and presets are carried over as their drop rates.
+
 ## [0.18.0] - 2026-12-16
 
 ### Changed
