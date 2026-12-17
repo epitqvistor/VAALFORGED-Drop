@@ -238,9 +238,8 @@ internal sealed partial class DropTab(IClientContext context)
 
     void Say(string text, string colour) => (_status, _statusColour) = (text, colour);
 
-    /// <summary>Scarab and card rows show a computed share; the rest the value as set.</summary>
-    static bool Computed(DropEntry e) =>
-        DropEditor.IsHeader(e) || DropEditor.IsWeight(e) || e.Group is "scarabs" or "cardTiers";
+    /// <summary>Scarab, card and unique rows show a computed share; the rest the value as set.</summary>
+    static bool Computed(DropEntry e) => DropEditor.Computed(e);
 
     string ChanceShown(DropEntry e) => Computed(e)
         ? _editor.Chance(e) is { } c ? DropEditor.ChanceText(c) : ""
@@ -260,6 +259,7 @@ internal sealed partial class DropTab(IClientContext context)
         {
             "scarabs" => "Chance = how many of all scarab drops are this",
             "cardTiers" or "cardWeights" => "Chance = how many of all card drops are this",
+            UniqueSorts.Tiers => "Chance = how many of the usual unique drops are this",
             _ when group.Share => "Chance = how many of these drops are this",
             _ => group.Line1,
         });
@@ -326,26 +326,31 @@ internal sealed partial class DropTab(IClientContext context)
         Show(r.Down, trend < 0 && !own);
 
         float left = _sizes.NameLeftOf(kind), width = _sizes.NameLeft + _sizes.NameWidth - left, high = _sizes.RowHeight;
-        var (typeName, count) = DropEditor.TypeName(e);
+        var (typeName, count) = _editor.NameOf(e);
+        // A unique says its tier in a narrow column of its own, left of the chance.
+        bool tiered = e.Group == UniqueSorts.Items && _sizes.TierWidth > 0f;
+        if (tiered) width -= _sizes.TierWidth;
         string name = DropText.Fit(type ? typeName : e.Label, type ? _sizes.TypeNameWidth - 12f : width, "NormalSC");
         // A caption is as wide as its text, with its note right after it; the types' counts are in a column.
-        bool noted = caption || type;
+        bool noted = caption || type || tiered;
         float named = type ? _sizes.TypeNameWidth : caption ? Math.Min(width, DropText.Line(name, "NormalSC") + 12f) : width;
         Place(r.Name, left, 0f, named, high, _sizes.RowWidth, high);
         SetText(r.Name, name);
-        Colour(r.Name, caption ? Heading : child ? TextMuted : Text);
+        // What never drops is dimmed, so what is turned off is seen at a glance.
+        Colour(r.Name, caption ? Heading : e != _editor.Selected && _editor.Chance(e) is 0 ? Disabled : child ? TextMuted : Text);
         Show(r.Note, noted);
         if (noted)
         {
             Place(r.Note, left + named, 0f, (caption ? _sizes.RowWidth : _sizes.ChanceLeft) - left - named, high, _sizes.RowWidth, high);
             Colour(r.Note, caption ? TextMuted : Same);
-            if (type) SetText(r.Note, _sizes.TypeCount(count, e.Group is "cardWeights" or "cardTiers" ? "card" : "scarab"));
+            if (type) SetText(r.Note, _sizes.TypeCount(count, _editor.ItemWord));
+            else if (tiered) SetText(r.Note, UniqueSorts.Short(e.Pool ?? ""));
             else SetText(r.Note, _editor.Note(e) is { Length: > 0 } note ? "-  " + note : "");
         }
         Place(r.Chance, _sizes.ChanceLeft, 0f, trend == 0 ? _sizes.ChanceWidth : _sizes.ChanceWidthWithArrow, high, _sizes.RowWidth, high);
         SetText(r.Chance, caption ? "" : ChanceShown(e));
         Colour(r.Chance, own ? Changed : child ? TextMuted : Text);
-        ShowMeter(r, e, caption ? 0 : kind == RowKind.Plain ? _top.Plain : _top.Types);
+        ShowMeter(r, e, caption ? 0 : e.Key == UniqueSorts.All ? 100 : kind == RowKind.Plain ? _top.Plain : _top.Types);
         SetText(r.Default, caption ? "" : DefaultShown(e));
         Colour(r.Default, trend != 0 ? Text : Same);
         SetText(r.Odds, caption ? "" : _editor.Odds(e));
@@ -388,7 +393,7 @@ internal sealed partial class DropTab(IClientContext context)
         var s = _editor.Selected;
         Put("item_title", s?.Label ?? group.Title);
         Put("help", DropEditor.Help(group, s));
-        Put("item_caption", s is null ? "" : DropEditor.IsWeight(s) ? "Weight" : group.Id == "quantity" ? "Amount" : "Chance");
+        Put("item_caption", s is null ? "" : DropEditor.IsWeight(s) ? "Weight" : DropEditor.IsRate(s) ? "Drop rate" : group.Id == "quantity" ? "Amount" : "Chance");
         if (s is null)
         {
             foreach (string id in new[] { "item_value", "item_line" }) Put(id, "");
@@ -397,6 +402,8 @@ internal sealed partial class DropTab(IClientContext context)
         string value = DropEditor.Shown(s, _editor.Value(s)), odds = _editor.Odds(s);
         Put("item_value", value);
         Put("item_line", $"default {DropEditor.Shown(s, s.Default)} - " + (DropEditor.IsWeight(s) ? $"{ChanceShown(s)} of all, {odds}"
+            : s.Key == UniqueSorts.All ? odds == "as usual" ? odds : $"{ChanceShown(s)} of the usual"
+            : DropEditor.IsRate(s) ? $"{ChanceShown(s)} of uniques, {odds}"
             : group.Share ? $"{odds} drops" : odds));
         // The default and the odds stand right after the value, whatever its length.
         float inner = _sizes.DetailWidth - 2 * DropLayout.Inset, wide = Math.Min(inner - 200f, DropText.Line(value, "LargeSC") + 14f);
@@ -446,14 +453,15 @@ internal sealed partial class DropTab(IClientContext context)
     void ShowGives()
     {
         if (_gives.Count == 0) return;
-        bool cards = _editor.Current.Id is "cardTiers" or "cardWeights", any = cards || _editor.Current.Id == "scarabs";
+        string one = _editor.ItemWord;
+        bool any = one != "scarab" || _editor.Current.Id == "scarabs";
         var target = _givesFor ?? _editor.Selected;
         var list = !any || target is null ? [] : _editor.Gives(target);
         foreach (string id in new[] { "gives_title", "gives_count", "gives_name_head", "gives_chance_head", "gives_odds_head" })
             Show(_labels.GetValueOrDefault(id), any);
         Show(_givesLine, any);
-        Put("gives_name_head", cards ? "Card" : "Scarab");
-        string what = (cards ? "card" : "scarab") + (list.Count == 1 ? "" : "s");
+        Put("gives_name_head", char.ToUpperInvariant(one[0]) + one[1..]);
+        string what = one + (list.Count == 1 ? "" : "s");
         // The list can be of a type or tier other than the row being edited: then it says which.
         Put("gives_count", list.Count == 0 ? "click a tier or a type" : target!.Key == _editor.Selected?.Key ? $"{list.Count} {what}"
             : $"{target.Label.Split(" (")[0]} - {list.Count} {what}");

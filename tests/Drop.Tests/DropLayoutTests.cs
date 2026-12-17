@@ -159,6 +159,30 @@ public class DropLayoutTests
         Assert.True(DropText.Line(longest, "NormalSC") <= l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Child), $"{DropText.Line(longest, "NormalSC")}");
     }
 
+    /// <summary>The longest unique names fit between their indent and the column of their tier.</summary>
+    [Theory]
+    [InlineData("Wide")]
+    [InlineData("Compact")]
+    public void UniqueNames_FitTheirColumn(string kind)
+    {
+        var l = DropLayout.For(kind);
+        Assert.All(UniqueSettings.Keys("uniqueItems"), n => Assert.True(
+            DropText.Line(n, "NormalSC") <= l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Child) - l.TierWidth, n));
+        Assert.True(DropText.Line("T0", "SmallNormalSC") <= l.TierWidth);
+    }
+
+    /// <summary>What a row is fits the two lines it has in the panel.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void UniqueHelp_FitsTwoLines(string kind)
+    {
+        var group = DropEditor.Groups.First(g => g.Id == "uniques");
+        DropEntry[] rows = [new("uniques", "Tier 0", "", 1, 1), new("uniqueTypes", UniqueSorts.All, "", 100, 100), new("uniqueTypes", "Belts", "Belts", 100, 100),
+            new("uniqueItems", "Headhunter", "Headhunter", 100, 100, "Tier 0", "Belts")];
+        float room = 2 * (DropLayout.For(kind).DetailWidth - 2 * DropLayout.Inset) * 0.93f; // a line ends at a word
+        Assert.All(rows, r => Assert.True(DropText.Line(DropEditor.Help(group, r), "SmallNormal") <= room, $"{DropEditor.Help(group, r)}: {DropText.Line(DropEditor.Help(group, r), "SmallNormal")} in {room}"));
+    }
+
     [Fact]
     public void Meter_IsFullForTheHighestAndSeenForTheLowest()
     {

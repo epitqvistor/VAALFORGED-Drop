@@ -43,7 +43,7 @@ a **Vaalforged Drop** tab where you can customize the drops yourself:
 | **Less clutter** | Only one in five drops of the commonest orbs and scrolls stays, some of them as stacks of up to 20. |
 | **Scarabs** | Five tiers, from Common (65%) to Extreme (0.1%), for scarabs that monsters drop in maps. |
 | **Divination cards** | Six tiers, from T0 Ultra rare (House of Mirrors, The Apothecary...) to T5 Junk, for cards that monsters drop in maps. |
-| **Uniques** | Picked by tier, with a chance of their own for 34 of the rarest. |
+| **Uniques** | Six tiers and 21 types (belts, rings, jewels...): turn a type off, or make it rarer or more common, down to each of 675 uniques. |
 | **Equipment** | How often monsters drop magic, rare and unique items, and quality of up to 30%. |
 | **Maps** | How often maps drop, which tier they are, and Nightmare maps. |
 | **Bosses and leagues** | Boss currency, Beyond's tainted currency, Maven's Chisels, Astrolabes, Embers and Ichors. |

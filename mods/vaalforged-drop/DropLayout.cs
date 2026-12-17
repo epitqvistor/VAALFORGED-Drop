@@ -31,6 +31,8 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     /// <summary>What that column says: "5 scarabs", or just 5 where there is no room for the word.</summary>
     public string TypeCount(int count, string what) =>
         count == 0 ? "" : RowHeight > 40f ? $"{count} {what}{(count == 1 ? "" : "s")}" : $"{count}";
+    /// <summary>The column of a unique's tier ("T0"), left of its chance; 0 where the names need the room.</summary>
+    public float TierWidth => RowHeight > 40f ? 52f : 0f;
     public float ChanceLeft => ValuesLeft + 8f;
     public float ChanceWidth => Columns.Chance - 24f;
     /// <summary>The Chance label's width next to an arrow.</summary>

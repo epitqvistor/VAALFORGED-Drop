@@ -19,7 +19,8 @@ public sealed class VaalforgedDropMod : IMod
         Dictionary<string, double> Common, Dictionary<string, double> Tainted,
         Dictionary<string, double> Chisels, Dictionary<string, double> Astrolabes, Dictionary<string, double> Embers,
         Dictionary<string, double> Ichors, Dictionary<string, double> Bosses, Dictionary<string, double> Rarities,
-        Dictionary<string, double> Uniques, Dictionary<string, double> Quality,
+        Dictionary<string, double> Uniques, Dictionary<string, double> UniqueTypes, Dictionary<string, double> UniqueItems,
+        Dictionary<string, double> Quality,
         Dictionary<string, double> Scarabs, Dictionary<string, double> ScarabWeights,
         Dictionary<string, double> CardTiers, Dictionary<string, double> CardWeights);
 
@@ -76,9 +77,12 @@ public sealed class VaalforgedDropMod : IMod
     public void Load(IModContext mod)
     {
         _mod = mod;
-        _choices = mod.Settings<Choices>();
+        var defaults = Defaults().Deserialize<Choices>(Json)!;
+        var installed = DropDefaults.Of(JsonNode.Parse(File.ReadAllText(Path.Combine(mod.Folder, "settings.json")))!.AsObject());
+        _choices = DropDefaults.Upgrade(JsonSerializer.SerializeToNode(mod.Settings<Choices>(), Json)!.AsObject(), installed, Defaults())
+            .Deserialize<Choices>(Json)!;
         // The mod's own loot is what settings.json declares; the player's chances count in free mode only.
-        var choices = _choices.FreeMode ? _choices : Defaults().Deserialize<Choices>(Json)!;
+        var choices = _choices.FreeMode ? _choices : defaults;
         _quantity = choices.Quantity;
         _maps = choices.Maps;
         _nightmare = [_maps.Nightmare1, _maps.Nightmare2, _maps.Nightmare3, _maps.Nightmare4];
@@ -88,11 +92,11 @@ public sealed class VaalforgedDropMod : IMod
             if (atlas.KeyOfTier(tier) is uint hash) _mapHashes.Add(hash);
         _currency = Resolve(choices.Currency);
         // The server picks by the defaults; a chance away from its default then changes that currency alone (Correct).
-        _currencyDefault = Resolve(Defaults().Deserialize<Choices>(Json)!.Currency);
+        _currencyDefault = Resolve(defaults.Currency);
         _currencyDefaults = _currencyDefault.Entries.GroupBy(e => e.Value.Id).ToDictionary(g => g.Key, g => g.First().Weight, StringComparer.Ordinal);
         _embers = Resolve(choices.Embers);
         _ichors = Resolve(choices.Ichors);
-        LoadItems(choices);
+        LoadItems(choices, defaults);
         LoadCommon(choices.Common);
         _scarabShares = choices.Scarabs;
         _cardShares = choices.CardTiers;
@@ -154,8 +158,7 @@ public sealed class VaalforgedDropMod : IMod
     readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     readonly Lock _saving = new();
 
-    JsonObject Defaults() =>
-        DropSettings.Defaults(JsonNode.Parse(File.ReadAllText(Path.Combine(_mod.Folder, "settings.json")))!.AsObject());
+    static JsonObject Defaults() => DropDefaults.Of(DropDefaults.Declared());
 
     JsonObject Values() => JsonSerializer.SerializeToNode(_choices, Json)!.AsObject();
 
@@ -169,9 +172,12 @@ public sealed class VaalforgedDropMod : IMod
         {
             string? refusal = Refusal(player);
             var (choices, defaults) = (_choices, Defaults());
-            var (scarabs, cards) = (Scarabs(player), Cards(player));
-            var entries = DropSettings.Entries(choices.FreeMode ? Values() : defaults, defaults).Select(e => e.Group switch
+            var (scarabs, cards, uniques) = (Scarabs(player), Cards(player), Uniques(player));
+            // A unique that does not drop in the player's league has no row.
+            var entries = DropSettings.Entries(choices.FreeMode ? Values() : defaults, defaults)
+                .Where(e => e.Group != UniqueSorts.Items || uniques.SortOf(e.Key) is not null).Select(e => e.Group switch
             {
+                UniqueSorts.Items => uniques.SortOf(e.Key) is { } sort ? e with { Pool = sort.Tier, Type = sort.Type } : e,
                 DropEditor.ScarabWeights => e with { Pool = scarabs?.TierOfName(e.Key) },
                 DropEditor.CardWeights => e with { Pool = cards?.TierOfName(e.Key) },
                 _ => e,
@@ -250,6 +256,8 @@ public sealed class VaalforgedDropMod : IMod
                         $"Saved {name} ({differences.Length} change{(differences.Length == 1 ? "" : "s")}).");
                 case PresetAction.Load:
                     var (held, wrong) = _presets.Load(name);
+                    // A message carries 64 KB; over a thousand changes is more.
+                    if (wrong is null && JsonSerializer.SerializeToUtf8Bytes(held, Json).Length > 60_000) wrong = "The preset has too many changes to load.";
                     return wrong is null ? Answer(null, "", held) : Answer(wrong);
                 case PresetAction.Delete:
                     return Answer(_presets.Delete(name), $"Deleted {name}.");
@@ -529,19 +537,19 @@ public sealed class VaalforgedDropMod : IMod
     readonly Dictionary<MonsterRarity, ItemDrops.Chances> _rarities = [];
     List<(int From, int To, double Percent)> _quality = [], _rewardQuality = [];
     double _qualityMonster;
-    Dictionary<string, double> _uniqueShares = [];
+    UniqueChoices _uniques = null!;
     // By league kind: Ruthless has its own uniques. Built when first needed and again when the server's tables change.
     readonly Dictionary<ItemDrops, (object Data, long Revision, UniquePool Pool)> _pools = new(ReferenceEqualityComparer.Instance);
     readonly Lock _poolsLock = new();
 
-    void LoadItems(Choices choices)
+    void LoadItems(Choices choices, Choices defaults)
     {
         foreach (var rarity in Enum.GetValues<MonsterRarity>())
         {
             double Chance(string of) => Math.Clamp(choices.Rarities.GetValueOrDefault($"{rarity} monster: {of}"), 0, 100) / 100;
             _rarities[rarity] = new(Chance("unique"), Chance("rare"), Chance("magic"));
         }
-        _uniqueShares = choices.Uniques;
+        _uniques = new(choices.Uniques, defaults.Uniques, choices.UniqueTypes, choices.UniqueItems);
         _quality = [.. Ranges(choices.Quality.Where(q => !q.Key.Contains(':')))];
         _rewardQuality = [.. Ranges(choices.Quality.Where(q => q.Key.Contains(':')))];
         _qualityMonster = choices.Quality.GetValueOrDefault("Rare monster is a quality monster") / 100;
@@ -553,9 +561,11 @@ public sealed class VaalforgedDropMod : IMod
         lock (_poolsLock)
         {
             if (_pools.TryGetValue(drops, out var known) && ReferenceEquals(known.Data, data) && known.Revision == revision) return known.Pool;
-            var pool = new UniquePool(Game.UniquesFor(player), drops, Game.ItemsFor(player), _uniqueShares);
+            var pool = new UniquePool(Game.UniquesFor(player), drops, Game.ItemsFor(player), _uniques);
             _pools[drops] = (data, revision, pool);
-            _mod.Log($"{pool.Count} uniques drop anywhere{(pool.Unknown.Count > 0 ? $"; not among them, ignored: {string.Join(", ", pool.Unknown)}" : "")}.");
+            static string Names(string what, List<string> names) => names.Count == 0 ? ""
+                : $"; {what}: {string.Join(", ", names.Take(10))}{(names.Count > 10 ? $" and {names.Count - 10} more" : "")}";
+            _mod.Log($"{pool.Count} uniques drop anywhere{Names("not among them, ignored", pool.Unknown)}{Names("not in the settings", pool.Unlisted)}.");
             return pool;
         }
     }
@@ -564,6 +574,7 @@ public sealed class VaalforgedDropMod : IMod
     /// uniques and encounter uniques stay.</summary>
     void OnKillItems(DropRoll roll, List<ItemDrops.Drop> drops, Random rng)
     {
+        ThinOthers(roll.Player, drops, d => roll.Made.Any(m => ReferenceEquals(m, d.Item)) || Uniques(roll.Player).NameOf(d.Item) is { } n && OwnUnique(roll, n), rng);
         if (!drops.Any(d => KindOf(d.Type) is not null)) return;
         var (player, level) = (roll.Player, roll.Monster.Level);
         bool inMap = Game.MapRunOf(player) is { Area.Tier: > 0 };
@@ -575,14 +586,17 @@ public sealed class VaalforgedDropMod : IMod
         ItemDrops.Chances Rolled(ItemDrops.Chances c) =>
             ItemDrops.WithIncreasedRarity(c with { Unique = c.Unique * uniques }, loot.MonsterIncreasedRarityPct, factor);
         var (stock, wanted) = (Rolled(ItemDrops.RarityChances(roll.Monster.Rarity)), Rolled(_rarities[roll.Monster.Rarity]));
+        // Uniques set rarer or turned off leave fewer uniques; the chances of the others stay.
+        wanted = wanted with { Unique = wanted.Unique * Uniques(player).Amount(level, inMap) };
         bool reward = roll.Monster.Rarity == MonsterRarity.Rare
             && (monster?.Effects[Stat.DroppedItemsHave1To30Quality] > 0 || rng.NextDouble() < _qualityMonster);
         var mods = Game.MapModsOf(player);
-        for (int i = 0; i < drops.Count; i++)
+        for (int i = drops.Count - 1; i >= 0; i--)
         {
             var drop = drops[i];
             if (roll.Made.Any(m => ReferenceEquals(m, drop.Item)) || KindOf(drop.Type) is not { } kind) continue;
-            drop = Rerarity(player, roll, drop, kind, stock, wanted, inMap, rng);
+            if (Rerarity(player, roll, drop, kind, stock, wanted, inMap, rng) is not { } made) { drops.RemoveAt(i); continue; }
+            drop = made;
             // Map modifiers that promise 20% quality keep it.
             bool promised = drop.Item.Quality == 20 && mods is not null
                 && (mods.Get(Stat.MapFlasksDropWithMaxQualityChancePct) > 0 && kind == ItemMath.Kind.Flask
@@ -591,7 +605,21 @@ public sealed class VaalforgedDropMod : IMod
         }
     }
 
-    ItemDrops.Drop Rerarity(Player player, DropRoll roll, ItemDrops.Drop drop, ItemMath.Kind kind, ItemDrops.Chances stock,
+    /// <summary>The uniques of what is not equipment here (tinctures): the server's own roll gives them, and those set rarer
+    /// or turned off go from it. A magic one takes their place.</summary>
+    void ThinOthers(Player player, List<ItemDrops.Drop> drops, Func<ItemDrops.Drop, bool> keep, Random rng)
+    {
+        for (int i = drops.Count - 1; i >= 0; i--)
+        {
+            if (KindOf(drops[i].Type) is not null || drops[i].Item.Corrupted || Uniques(player).NameOf(drops[i].Item) is not { } name
+                || keep(drops[i]) || rng.NextDouble() < Uniques(player).RateOf(name)) continue;
+            if (Remade(player, drops[i], 1, rng) is { } other) drops[i] = other;
+            else drops.RemoveAt(i);
+        }
+    }
+
+    /// <summary>The drop with its new rarity; null when it is a unique no more and its base has nothing else to be.</summary>
+    ItemDrops.Drop? Rerarity(Player player, DropRoll roll, ItemDrops.Drop drop, ItemMath.Kind kind, ItemDrops.Chances stock,
         ItemDrops.Chances wanted, bool inMap, Random rng)
     {
         var item = drop.Item;
@@ -607,13 +635,20 @@ public sealed class VaalforgedDropMod : IMod
             if (was == 0) return drop;
             now = kind == ItemMath.Kind.Flask ? 2 : 1;
         }
-        if (now == was) return drop;
-        // A unique that is none any more: a new item of its base.
+        return now == was ? drop : Remade(player, drop, 3 - now, rng);
+    }
+
+    /// <summary>A new item of the drop's base, of another rarity (0 normal to 2 rare). Null for a unique whose base only
+    /// uniques have.</summary>
+    static ItemDrops.Drop? Remade(Player player, ItemDrops.Drop drop, int rarity, Random rng)
+    {
+        var item = drop.Item;
+        if (item.Rarity == ItemRarity.Unique && !UniquePool.DropsPlain(drop.Type)) return null;
         var plain = ItemCatalog.Create(drop.Type, item.Sockets, item.Links, rng) with
         {
             ItemLevel = item.ItemLevel, Quality = item.Quality, Influences = item.Influences,
         };
-        return drop with { Item = now == 3 ? plain : Game.RollsFor(player).Roll(plain, now == 1 ? ItemRarity.Rare : ItemRarity.Magic, rng) with { Identified = false } };
+        return drop with { Item = rarity == 0 ? plain : Game.RollsFor(player).Roll(plain, rarity == 2 ? ItemRarity.Rare : ItemRarity.Magic, rng) with { Identified = false } };
     }
 
     /// <summary>Whether the boss's own table or another mod drops this unique.</summary>
@@ -640,15 +675,34 @@ public sealed class VaalforgedDropMod : IMod
         return quality == drop.Item.Quality ? drop : drop with { Item = drop.Item with { Quality = (byte)quality } };
     }
 
+    /// <summary>The most uniques a container gives for one of its own.</summary>
+    const double MostUniques = 5;
+
     /// <summary>A container's uniques and quality; how rare its items are is its own.</summary>
     void OnChestItems(Player player, List<ItemDrops.Drop> drops, bool strongbox, Random rng)
     {
         int level = Math.Clamp(ServerLevels.AreaLevel(player.Layout.Id), 1, 100);
-        for (int i = 0; i < drops.Count; i++)
+        ThinOthers(player, drops, _ => false, rng);
+        var pool = Uniques(player);
+        bool inMap = level >= 68;
+        double amount = pool.Amount(level, inMap);
+        for (int i = drops.Count - 1; i >= 0; i--)
         {
-            if (KindOf(drops[i].Type) is null) continue;
-            if (Uniques(player).NameOf(drops[i].Item) is not null && !drops[i].Item.Corrupted
-                && Uniques(player).Roll(level, drops[i].Item.ItemLevel, inMap: level >= 68, rng) is { } unique) drops[i] = unique;
+            if (KindOf(drops[i].Type) is not { } kind) continue;
+            if (pool.NameOf(drops[i].Item) is not null && !drops[i].Item.Corrupted)
+            {
+                var old = drops[i];
+                if (amount < 1 && rng.NextDouble() >= amount)
+                {
+                    // One unique fewer: a rare of its base in its place.
+                    if (Remade(player, old, kind == ItemMath.Kind.Flask ? 1 : 2, rng) is not { } other) { drops.RemoveAt(i); continue; }
+                    drops[i] = other;
+                }
+                else if (pool.Roll(level, old.Item.ItemLevel, inMap, rng) is { } unique) drops[i] = unique;
+                // Set more common than usual: some come besides, a few at most.
+                for (int more = DropMath.Extra(1, Math.Min(amount, MostUniques), rng); more > 0; more--)
+                    if (pool.Roll(level, old.Item.ItemLevel, inMap, rng) is { } besides) drops.Add(WithQuality(besides, reward: false, rng));
+            }
             // A strongbox's 20% may be its modifier's.
             if (!strongbox || drops[i].Item.Quality < 20) drops[i] = WithQuality(drops[i], reward: false, rng);
         }

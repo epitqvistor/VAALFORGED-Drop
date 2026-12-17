@@ -29,7 +29,7 @@ public sealed class DropEditor
         new("bosses", "Endgame", "Bosses", false, "Chance per kill of that boss.", "Replaces the server's own chance."),
         new("maps", "Endgame", "Maps", false, "Map chances inside maps.", "The map's item quantity counts on top."),
         new("rarities", "Items", "Item rarity", false, "What equipment is when a monster drops it.", "The rest is normal. Item rarity counts on top."),
-        new("uniques", "Items", "Uniques", true, "Which unique it is when one drops.", "A whole tier, or one of the rarest."),
+        new("uniques", "Items", "Uniques", true, "How often uniques drop: all, a tier, a type or one.", "Changing one leaves the others as they are.", Fixed: true),
         new("quality", "Items", "Quality", false, "Weapons, armour and flasks that drop.", "The rest has no quality."),
         new("scarabs", "Endgame", "Scarabs", true, "A tier first, then a scarab of it by weight.", "Click a type to open its scarabs."),
         new("cardTiers", "Cards", "Card tiers", true, "Which tier it is when a monster in a map", "drops a card. T0 is the chase cards."),
@@ -42,6 +42,19 @@ public sealed class DropEditor
 
     /// <summary>The cards' weights; they have a group of their own, by tier.</summary>
     public const string CardWeights = "cardWeights";
+
+    /// <summary>The highest value a chance, a weight or a rate of a settings group may have.</summary>
+    public static double MaxOf(string group) => group switch
+    {
+        UniqueSorts.Types => 10_000,
+        UniqueSorts.Items => 1_000_000,
+        _ => Groups.FirstOrDefault(g => g.Id == group)?.Max ?? 100,
+    };
+
+    /// <summary>A rate in percent of the usual: of a type of uniques, of one unique, or of all.</summary>
+    public static bool IsRate(DropEntry e) => e.Group is UniqueSorts.Types or UniqueSorts.Items;
+
+    static bool IsUniqueType(DropEntry e) => e.Group == UniqueSorts.Types && e.Key != UniqueSorts.All;
 
     /// <summary>The card tiers as the tab names them.</summary>
     public static readonly Dictionary<string, string> CardTierNames = new(StringComparer.Ordinal)
@@ -73,6 +86,12 @@ public sealed class DropEditor
     readonly Dictionary<(string, string), double> _rank = [];
     DropEntry[] _entries = [];
 
+    // The uniques, by tier and by type, and the tiers' and types' own rows: each unique's chance is made of these.
+    List<DropEntry> _uniques = [];
+    Dictionary<string, List<DropEntry>> _byTier = [], _byType = [];
+    Dictionary<(string Group, string Key), DropEntry> _rates = [];
+    double _tierTotal;
+
     public int GroupIndex { get; private set; }
     public int Page { get; private set; }
 
@@ -93,10 +112,8 @@ public sealed class DropEditor
     {
         get
         {
+            if (Current.Id == UniqueSorts.Tiers) return _entries.Length == 0 ? [] : UniqueRows();
             var list = _entries.Where(e => GroupOf(e.Group) == Current.Id).ToList();
-            double Rank(DropEntry e) => _rank.GetValueOrDefault((e.Group, e.Key));
-            IEnumerable<DropEntry> Ordered(IEnumerable<DropEntry> l) =>
-                SortedBy == SortColumn.None ? l : LowestFirst ? l.OrderBy(Rank) : l.OrderByDescending(Rank);
             if (!list.Any(e => SectionOf(e) is not null)) return [.. Ordered(list)];
             // Sections that open and close, each sorted inside.
             var result = new List<DropEntry>();
@@ -118,9 +135,44 @@ public sealed class DropEditor
         }
     }
 
+    double Rank(DropEntry e) => _rank.GetValueOrDefault((e.Group, e.Key));
+    IEnumerable<DropEntry> Ordered(IEnumerable<DropEntry> l) =>
+        SortedBy == SortColumn.None ? l : LowestFirst ? l.OrderBy(Rank) : l.OrderByDescending(Rank);
+
+    /// <summary>The uniques: all of them, the tiers, then the types under their titles. A type opens to its uniques, the
+    /// rarest tier first.</summary>
+    List<DropEntry> UniqueRows()
+    {
+        List<DropEntry> rows = [.. _entries.Where(e => e.Group == UniqueSorts.Types && e.Key == UniqueSorts.All), Caption(TierSection),
+            .. Ordered(_entries.Where(e => e.Group == UniqueSorts.Tiers))];
+        foreach (var (title, types) in UniqueSorts.Families)
+        {
+            var found = types.Select(t => _entries.FirstOrDefault(e => e.Group == UniqueSorts.Types && e.Key == t)).OfType<DropEntry>().ToList();
+            if (found.Count == 0) continue;
+            rows.Add(Caption(title));
+            foreach (var type in Ordered(found))
+            {
+                rows.Add(type);
+                if (IsOpen(type)) rows.AddRange(Ordered(UniquesOf(type)));
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>The uniques of a type, of a tier, or all of them.</summary>
+    IReadOnlyList<DropEntry> UniquesOf(DropEntry e) => e.Key == UniqueSorts.All ? _uniques
+        : (e.Group == UniqueSorts.Tiers ? _byTier : _byType).GetValueOrDefault(e.Key) ?? [];
+
     DropEntry Caption(string text) => new(Current.Id, "##" + text, text, 0, 0);
 
-    public static RowKind KindOf(DropEntry e) => IsCaption(e) ? RowKind.Caption : IsHeader(e) ? RowKind.Type : IsWeight(e) ? RowKind.Child : RowKind.Plain;
+    public static RowKind KindOf(DropEntry e) => IsCaption(e) ? RowKind.Caption : IsHeader(e) || IsUniqueType(e) ? RowKind.Type
+        : IsWeight(e) || e.Group == UniqueSorts.Items ? RowKind.Child : RowKind.Plain;
+
+    /// <summary>A type's name, and how many items it has.</summary>
+    public (string Name, int Count) NameOf(DropEntry type) => IsUniqueType(type) ? (type.Label, UniquesOf(type).Count) : TypeName(type);
+
+    /// <summary>What the items of the group are called, one of them.</summary>
+    public string ItemWord => Current.Id switch { "cardTiers" or "cardWeights" => "card", UniqueSorts.Tiers => "unique", _ => "scarab" };
 
     /// <summary>A type's name without the number of its items, and that number ("Abyss (5)" is "Abyss" and 5).</summary>
     public static (string Name, int Count) TypeName(DropEntry type)
@@ -137,19 +189,22 @@ public sealed class DropEditor
         double types = 0, plain = 0;
         foreach (var e in Visible)
             if (KindOf(e) == RowKind.Type) types = Math.Max(types, Chance(e) ?? 0);
-            else if (KindOf(e) == RowKind.Plain) plain = Math.Max(plain, Chance(e) ?? 0);
+            else if (KindOf(e) == RowKind.Plain && !IsRate(e)) plain = Math.Max(plain, Chance(e) ?? 0);
         return (types, plain);
     }
 
     /// <summary>What stands after a caption.</summary>
     public string Note(DropEntry caption) => caption.Label switch
     {
+        TierSection when caption.Group == UniqueSorts.Tiers => "how rare a unique is",
         TierSection => $"total {ChanceText(_entries.Where(e => e.Group == caption.Group).Sum(Value))}",
         TypeSection => $"{Visible.Count(e => KindOf(e) == RowKind.Type)} types - scarabs of the type, all tiers",
-        _ => "",
+        _ => UniqueSorts.Families.FirstOrDefault(f => f.Title == caption.Label) is { Types: { } types }
+            ? $"{types.Sum(t => _byType.GetValueOrDefault(t)?.Count ?? 0)} uniques" : "",
     };
 
-    public bool IsOpen(DropEntry type) => _open.Contains(type.Key[1..]);
+    public bool IsOpen(DropEntry type) => _open.Contains(OpenKey(type));
+    static string OpenKey(DropEntry type) => IsHeader(type) ? type.Key[1..] : "unique " + type.Key;
 
     /// <summary>Highest first; again for lowest first; a third time for the usual order.</summary>
     public void Sort(SortColumn by)
@@ -175,6 +230,11 @@ public sealed class DropEditor
     public void Load(DropEntry[] entries)
     {
         _entries = entries;
+        _uniques = [.. entries.Where(e => e.Group == UniqueSorts.Items).OrderBy(e => e.Pool, StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.OrdinalIgnoreCase)];
+        _byTier = _uniques.GroupBy(e => e.Pool ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        _byType = _uniques.GroupBy(e => e.Type ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        _rates = entries.Where(e => e.Group is UniqueSorts.Tiers or UniqueSorts.Types).GroupBy(e => (e.Group, e.Key)).ToDictionary(g => g.Key, g => g.First());
+        _tierTotal = _rates.Values.Where(e => e.Group == UniqueSorts.Tiers).Sum(e => e.Default);
         foreach (var key in _pending.Keys.ToList())
             if (entries.FirstOrDefault(e => (e.Group, e.Key) == key) is not { } e || e.Value == _pending[key]) _pending.Remove(key);
         Reorder();
@@ -191,7 +251,12 @@ public sealed class DropEditor
     }
 
     public static Group Of(DropEntry e) => Groups.First(g => g.Id == GroupOf(e.Group));
-    static string GroupOf(string group) => group == ScarabWeights ? "scarabs" : group;
+    static string GroupOf(string group) => group switch
+    {
+        ScarabWeights => "scarabs",
+        UniqueSorts.Types or UniqueSorts.Items => UniqueSorts.Tiers,
+        _ => group,
+    };
 
     /// <summary>A row that stands for others: a type, which a click opens or closes, or a caption.</summary>
     public static bool IsHeader(DropEntry e) => e.Key.StartsWith('#');
@@ -238,11 +303,11 @@ public sealed class DropEditor
     {
         if (Row(row, rows) is not { } entry) return;
         Select(entry);
-        if (!IsHeader(entry) || IsCaption(entry)) return;
+        if (KindOf(entry) != RowKind.Type) return;
         var all = Visible;
         int usual = Page * rows, at = usual + _slid + row, last = at;
         bool open = IsOpen(entry);
-        while (open && last + 1 < all.Count && !IsHeader(all[last + 1])) last++;
+        while (open && last + 1 < all.Count && KindOf(all[last + 1]) == RowKind.Child) last++;
         int start = open ? usual + _slid : usual;
         if (last >= start + rows) start = Math.Min(at, last - rows + 1);
         (_slid, _slidFrom) = (start - usual, Page);
@@ -253,7 +318,7 @@ public sealed class DropEditor
     {
         if (IsCaption(entry)) return;
         if (!IsHeader(entry)) Selected = entry;
-        else if (!_open.Remove(entry.Key[1..])) _open.Add(entry.Key[1..]);
+        if (KindOf(entry) == RowKind.Type && !_open.Remove(OpenKey(entry))) _open.Add(OpenKey(entry));
     }
 
     public double Value(DropEntry e) => _pending.TryGetValue((e.Group, e.Key), out double v) ? v : e.Value;
@@ -262,7 +327,7 @@ public sealed class DropEditor
     public void Set(DropEntry e, double value)
     {
         if (!double.IsFinite(value) || IsHeader(e)) return;
-        value = Round(Math.Clamp(value, 0, Of(e).Max));
+        value = Round(Math.Clamp(value, 0, MaxOf(e.Group)));
         // The exact value is kept, so resetting or stepping back leaves nothing to save.
         if (value == Round(e.Value)) _pending.Remove((e.Group, e.Key));
         else _pending[(e.Group, e.Key)] = value;
@@ -273,7 +338,7 @@ public sealed class DropEditor
     {
         if (Selected is not { } e) return;
         double now = Value(e);
-        Set(e, now == 0 ? (by > 1 ? (Of(e).Max > 100 ? 1 : 0.001) : 0) : now * by);
+        Set(e, now == 0 ? (by > 1 ? (MaxOf(e.Group) > 100 ? 1 : 0.001) : 0) : now * by);
     }
 
     /// <summary>Goes back to a chance's default, exactly.</summary>
@@ -313,6 +378,9 @@ public sealed class DropEditor
     {
         if (ScarabChance(e) is { } chance) return chance <= 0 ? "never" : OneIn(1 / chance);
         if (IsHeader(e)) return "";
+        if (UniqueChance(e, Value) is { } unique)
+            return unique <= 0 ? "never" : e.Key != UniqueSorts.All ? OneIn(1 / unique)
+                : Math.Abs(unique - 1) < 0.0005 ? "as usual" : "x" + ChanceText(unique).TrimEnd('%');
         double value = Value(e);
         if (Of(e).Max > 100) return value == 100 ? "normal" : "x" + (value / 100).ToString("0.####", CultureInfo.InvariantCulture);
         if (value <= 0) return "never";
@@ -344,6 +412,28 @@ public sealed class DropEditor
         return tier * value(e) / weights;
     }
 
+    /// <summary>How many of the usual unique drops are this unique, or of this tier or type, or any: the tier's share times
+    /// the rates. Each stands alone, so one set rarer leaves fewer uniques and not more of the others. Null for what is
+    /// no unique.</summary>
+    double? UniqueChance(DropEntry e, Func<DropEntry, double> value)
+    {
+        if (IsHeader(e) || GroupOf(e.Group) != UniqueSorts.Tiers) return null;
+        if (e.Group == UniqueSorts.Items) return One(e);
+        // Without its uniques (none reached the tab) a tier is what it is set to.
+        return _uniques.Count == 0 ? value(e) / 100 : UniquesOf(e).Sum(One);
+
+        double One(DropEntry u)
+        {
+            double Rate(string key) => _rates.TryGetValue((UniqueSorts.Types, key), out var r) ? value(r) / 100 : 1;
+            return _tierTotal <= 0 || !_rates.TryGetValue((UniqueSorts.Tiers, u.Pool ?? ""), out var tier) ? 0
+                : value(tier) / _tierTotal / _byTier[u.Pool!].Count * Rate(u.Type ?? "") * Rate(UniqueSorts.All) * value(u) / 100;
+        }
+    }
+
+    /// <summary>Rows that show a computed chance, not the value as set.</summary>
+    public static bool Computed(DropEntry e) =>
+        IsHeader(e) || IsWeight(e) || e.Group is "scarabs" or "cardTiers" || GroupOf(e.Group) == UniqueSorts.Tiers;
+
     /// <summary>The weight group whose tiers a group holds ("scarabs" -> scarab weights), or the group itself.</summary>
     static string WeightsOf(string group) => group switch { "scarabs" => ScarabWeights, "cardTiers" => CardWeights, _ => group };
 
@@ -358,6 +448,7 @@ public sealed class DropEditor
     {
         if (ScarabChance(e, value) is { } share) return share * 100;
         if (IsHeader(e)) return null;
+        if (UniqueChance(e, value) is { } unique) return unique * 100;
         if (e.Group is "scarabs" or "cardTiers")
         {
             double total = _entries.Where(x => x.Group == e.Group).Sum(value);
@@ -390,7 +481,7 @@ public sealed class DropEditor
         }
         else if (e.Group is "scarabs" or "cardTiers")
             found = _entries.Where(x => x.Group == WeightsOf(e.Group) && x.Pool == e.Key);
-        else return [];
+        else return IsUniqueType(e) || e.Group == UniqueSorts.Tiers ? [.. UniquesOf(e).OrderByDescending(x => UniqueChance(x, Value) ?? 0)] : [];
         return [.. found.OrderByDescending(x => ScarabChance(x) ?? 0)];
     }
 
@@ -414,6 +505,10 @@ public sealed class DropEditor
     {
         "scarabs" => "Scarab tier. A tier is rolled first, then a scarab of that tier by weight.",
         ScarabWeights => $"A scarab of the {e.Pool ?? "same"} tier. Raising its weight takes from the others of that tier.",
+        UniqueSorts.Tiers => "How many of the usual uniques are of this tier. The others stay.",
+        UniqueSorts.Types when e.Key == UniqueSorts.All => "How many uniques drop in all. 100% is as usual, 0% is none.",
+        UniqueSorts.Types => "How often they drop: 100% is as usual. Never drop turns them all off.",
+        UniqueSorts.Items => $"{UniqueSorts.Short(e.Pool ?? "")} unique. 100% is as usual, 200% is twice as often, 0% is never.",
         "cardTiers" => "Card tier. A tier is rolled first, then a card of that tier by weight.",
         _ => $"{group.Line1} {group.Line2}",
     };
