@@ -2,7 +2,7 @@
 
 Sets which currency, equipment rarity, uniques and quality drop and how often, from editable percentages.
 
-Author: Vaalytics · Works with LocalExile 0.7.3-beta · The client extension is needed for the in-game tab only
+Author: Vaalytics · Works with LocalExile 0.7.3-beta to 0.9.1-beta · The client extension is needed for the in-game tab only
 
 ## What it does
 

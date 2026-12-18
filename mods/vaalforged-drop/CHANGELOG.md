@@ -1,5 +1,12 @@
 # Changelog — Vaalforged Drop
 
+## [0.19.3] - 2026-12-18
+
+### Changed
+- Works with LocalExile 0.9.1-beta, the latest release, and with 0.8.0-beta and 0.9.0-beta: `compatibleClientVersions`
+  lists 0.7.3-beta to 0.9.1-beta, so Waypoint no longer marks it as made for another version. The mod itself is unchanged.
+  The client half also builds against LECE 1.8.1. CI now builds the server half against LocalExile 0.9.1-beta.
+
 ## [0.19.2] - 2026-12-18
 
 ### Fixed

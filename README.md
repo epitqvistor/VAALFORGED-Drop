@@ -66,7 +66,7 @@ The exact numbers are in the [mod's own README](mods/vaalforged-drop/README.md).
 
 | | Version | |
 |---|---|---|
-| [LocalExile](https://github.com/LocalExile/LocalExile) | 0.7.3-beta | required |
+| [LocalExile](https://github.com/LocalExile/LocalExile) | 0.9.1-beta (also 0.7.3-beta to 0.9.0-beta) | required |
 | [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later (2.5.0 to type numbers) | optional, for the tab |
 | [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) | 1.6.11 or later | optional, for the tab |
 
