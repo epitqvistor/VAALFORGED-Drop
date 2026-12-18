@@ -1,5 +1,15 @@
 # Changelog — Vaalforged Drop
 
+## [0.19.2] - 2026-12-18
+
+### Fixed
+- A unique set to **Never drop** could still drop: the settings reached only the uniques of monsters' and containers' own
+  rolls, so one from a boss's own table, a league encounter or another mod came anyway, and the 14 uniques that drop only
+  from their own encounter (Stormblood, Seablister...) were listed in the tab without effect. Every item that lands on the
+  ground now passes one last check: a unique set to 0, by itself, its type, its tier or All uniques, becomes a rare of its
+  base (another allowed unique where only uniques have that base), and the server log names it. Rarer than usual but not
+  0 still counts only for the uniques that drop anywhere.
+
 ## [0.19.1] - 2026-12-16
 
 ### Fixed

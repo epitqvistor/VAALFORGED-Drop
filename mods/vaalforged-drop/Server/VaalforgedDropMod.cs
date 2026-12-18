@@ -565,7 +565,8 @@ public sealed class VaalforgedDropMod : IMod
             _pools[drops] = (data, revision, pool);
             static string Names(string what, List<string> names) => names.Count == 0 ? ""
                 : $"; {what}: {string.Join(", ", names.Take(10))}{(names.Count > 10 ? $" and {names.Count - 10} more" : "")}";
-            _mod.Log($"{pool.Count} uniques drop anywhere{Names("not among them, ignored", pool.Unknown)}{Names("not in the settings", pool.Unlisted)}.");
+            _mod.Log($"{pool.Count} uniques drop anywhere{Names("only from their own encounter or boss (Never drop counts)", pool.Elsewhere)}"
+                + $"{Names("no uniques, ignored", pool.Unknown)}{Names("not in the settings", pool.Unlisted)}.");
             return pool;
         }
     }
@@ -817,9 +818,30 @@ public sealed class VaalforgedDropMod : IMod
 
     Item OnGround(Player player, Item item)
     {
+        // The last word on a unique set never to drop, wherever it comes from: a boss's own table, a league encounter,
+        // another mod. Kills and containers have already left those out.
+        if (item.Rarity == ItemRarity.Unique && Uniques(player).Never(item)) return Instead(player, item);
         if (_ground.TryGetValue(item.TypeHash, out var split))
             return split.Reroll(item, ServerLevels.AreaLevel(player.Layout.Id), Random.Shared);
         // A Scrying Orb is made for the area it dropped in; without one it cannot be used.
         return item.TypeHash == _scryingOrb && item.ScryingAreaHash is null ? item with { ScryingAreaHash = player.Layout.Hash } : item;
+    }
+
+    /// <summary>What lies on the ground in place of a unique set never to drop: a rare of its base, or where only uniques
+    /// have that base, another unique the settings allow. Nothing allowed at all: the item stays, and the log says so.</summary>
+    Item Instead(Player player, Item item)
+    {
+        var pool = Uniques(player);
+        string name = pool.ListedNameOf(item) ?? "a unique";
+        if (Program.Items.ByHash(item.TypeHash) is not { } type) return item;
+        var drop = new ItemDrops.Drop(item, type);
+        var rng = Random.Shared;
+        var instead = KindOf(type) is { } kind && UniquePool.DropsPlain(type)
+                ? Remade(player, drop, kind == ItemMath.Kind.Flask ? 1 : 2, rng)
+                : pool.Roll(Math.Clamp(ServerLevels.AreaLevel(player.Layout.Id), 1, 100), item.ItemLevel,
+                    Game.MapRunOf(player) is { Area.Tier: > 0 }, rng);
+        _mod.Log(instead is null ? $"unique: {name} is set never to drop but nothing else could take its place; it stays."
+            : $"unique: {name} is set never to drop; a {(instead.Item.Rarity == ItemRarity.Unique ? "unique the settings allow" : instead.Item.Rarity.ToString().ToLowerInvariant())} lies there instead.");
+        return instead?.Item ?? item;
     }
 }
