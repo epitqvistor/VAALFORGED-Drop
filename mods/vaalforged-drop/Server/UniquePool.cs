@@ -25,12 +25,17 @@ internal sealed class UniquePool
     readonly List<Entry>[] _tiers = [.. Enumerable.Range(0, 6).Select(_ => new List<Entry>())];
     readonly double[] _shares = new double[6];
     readonly Dictionary<uint, string> _names = [];
+    // The uniques in the settings that drop only from their own encounter or boss, by name word: whether they are off.
+    readonly Dictionary<uint, (string Name, bool Never)> _elsewhere = [];
     readonly Dictionary<string, (string Tier, string Type, double Rate)> _sorts = new(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<(int Level, bool InMap), Table> _tables = [];
 
     public int Count => _sorts.Count;
-    /// <summary>The names in the settings that are not uniques that drop anywhere.</summary>
+    /// <summary>The names in the settings that are no uniques at all.</summary>
     public List<string> Unknown { get; } = [];
+    /// <summary>The names in the settings of uniques that drop only from their own encounter or boss: only Never drop
+    /// counts for them.</summary>
+    public List<string> Elsewhere { get; } = [];
     /// <summary>The uniques that drop but are not in the settings: they drop as their tier and type do.</summary>
     public List<string> Unlisted { get; } = [];
 
@@ -60,7 +65,41 @@ internal sealed class UniquePool
                 if (_catalog.NameWord(d) is uint word) _names[word] = unique.Key;
             }
         }
-        Unknown.AddRange(rates.Keys);
+        // Listed, but they drop only from their own encounter or boss: those set to never drop are kept off the ground.
+        foreach (var (name, rate) in rates)
+        {
+            var defs = _catalog.All.Where(d => UniqueCatalog.NameKey(d.Name).Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (defs.Count == 0) { Unknown.Add(name); continue; }
+            Elsewhere.Add(name);
+            string label = _drops.UniqueTierOf(defs[0].Name);
+            int serverTier = label.Length == 2 && label[0] == 'T' && label[1] is >= '0' and <= '5' ? label[1] - '0' : 5;
+            string tier = UniqueSorts.TierOf(name, serverTier);
+            double times = UniqueSorts.Rate(choices.Tiers.GetValueOrDefault(tier), choices.TierDefaults.GetValueOrDefault(tier),
+                choices.Types.GetValueOrDefault(TypeOf(defs[0]), 100), rate, all);
+            foreach (var d in defs)
+                if (_catalog.NameWord(d) is uint word) _elsewhere[word] = (name, times <= 0);
+        }
+    }
+
+    /// <summary>Whether the item is a unique of the settings set never to drop: one that drops anywhere at a rate of 0
+    /// (its tier, type, itself or all uniques off), or one that drops only from its encounter that is turned off.</summary>
+    public bool Never(Item item)
+    {
+        if (item.Rarity != ItemRarity.Unique) return false;
+        if (NameOf(item) is { } name) return RateOf(name) <= 0;
+        foreach (uint word in item.NameWords)
+            if (_elsewhere.TryGetValue(word, out var listed)) return listed.Never;
+        return false;
+    }
+
+    /// <summary>The name of a unique of the settings, whether it drops anywhere or only from its encounter; null for any other item.</summary>
+    public string? ListedNameOf(Item item)
+    {
+        if (NameOf(item) is { } name) return name;
+        if (item.Rarity == ItemRarity.Unique)
+            foreach (uint word in item.NameWords)
+                if (_elsewhere.TryGetValue(word, out var listed)) return listed.Name;
+        return null;
     }
 
     string TypeOf(UniqueCatalog.Definition d) => UniqueSorts.TypeOfClass(_items.Find(d.BaseTypeId)!.Class) ?? "";

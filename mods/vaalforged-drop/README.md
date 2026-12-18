@@ -31,7 +31,10 @@ The server still decides *whether* something drops. The shares decide *what* it 
 
 Each unique stands alone: one that is rarer or turned off leaves fewer uniques, not more of the others. From monsters an
 ordinary item drops in its place; a container gives a rare (a flask, a magic one) of the same base. This is for uniques that
-drop anywhere; those only a boss, a league or an encounter gives, corrupted ones and those of other mods stay as they are.
+drop anywhere; those only a boss, a league or an encounter gives, corrupted ones and those of other mods keep their own
+chances. **Never drop** counts everywhere, though: a unique set to 0 (by itself, its type, its tier or All uniques) that would
+land on the ground from anything else becomes a rare of its base, or another allowed unique where only uniques have that
+base, and the log says so. League reward windows, vendors and divination card turn-ins are not on the ground and keep theirs.
 
 Not changed: anything else, including quality currency strongboxes, Ritual, Legion and other league reward
 windows, and Orbs of Dominance from bosses other than the Maven. Orb of Conflict drops only from The Black Star
