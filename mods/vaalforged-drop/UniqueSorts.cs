@@ -70,9 +70,24 @@ public static class UniqueSorts
     /// <summary>The tier of a unique the server has in its tier <paramref name="serverTier"/> (0 to 5).</summary>
     public static string TierOf(string name, int serverTier) => $"Tier {(T0.Contains(name) ? 0 : T1.Contains(name) ? 1 : Math.Max(2, serverTier))}";
 
-    /// <summary>How often a unique drops against the usual: its tier's share against that tier's default, times the rates.</summary>
-    public static double Rate(double tierShare, double tierDefault, double type, double item, double all) =>
-        tierDefault <= 0 ? 0 : tierShare / tierDefault * (type / 100) * (item / 100) * (all / 100);
+    /// <summary>How often a unique drops against the usual: its tier's share against that tier's default, times the rates.
+    /// A unique set to a rate of its own (anything but 100) stands above a tier, a type or "All uniques" turned off
+    /// (0): for it the one turned off counts as usual, so a single unique can still drop when the rest of its tier
+    /// cannot. A unique set to 0 never drops.</summary>
+    public static double Rate(double tierShare, double tierDefault, double type, double item, double all)
+    {
+        if (tierDefault <= 0 || item <= 0) return 0;
+        if (Own(item))
+        {
+            if (tierShare <= 0) tierShare = tierDefault;
+            if (type <= 0) type = 100;
+            if (all <= 0) all = 100;
+        }
+        return tierShare / tierDefault * (type / 100) * (item / 100) * (all / 100);
+    }
+
+    /// <summary>Whether a unique's rate is its own: set to anything but the usual 100.</summary>
+    public static bool Own(double item) => Math.Abs(item - 100) > 1e-9;
 
     /// <summary>Until 0.18.0 the T0 and T1 uniques had chances of their own among the tiers. A preset or settings from then
     /// say the same with a rate: ten times that chance is 1000%.</summary>
