@@ -110,6 +110,34 @@ public class UniqueTests
     }
 
     [Fact]
+    public void AUniqueSetToItsOwnRate_DropsWhenItsTierTypeOrAllIsOff()
+    {
+        var editor = Editor();
+        editor.Set(Find(editor, "Tier 5"), 0);
+        Assert.Equal(0, Chance(editor, "Wurm's Molt"));
+        editor.Set(Find(editor, "Wurm's Molt"), 200);
+        Assert.Equal(80 / 4.0 * 2, Chance(editor, "Wurm's Molt"));   // as if its tier were as usual
+        Assert.Equal(0, Chance(editor, "Ring A"));                     // the rest of the tier stays off
+        Assert.Equal(80 / 4.0 * 2, Chance(editor, "Tier 5"));
+        editor.Set(Find(editor, "Belts"), 0);
+        editor.Set(Find(editor, UniqueSorts.All), 0);
+        Assert.Equal(80 / 4.0 * 2, Chance(editor, "Wurm's Molt"));
+        Assert.Equal(0, Chance(editor, "Mageblood"));
+        editor.Set(Find(editor, "Wurm's Molt"), 0);
+        Assert.Equal(0, Chance(editor, "Wurm's Molt"));
+    }
+
+    [Fact]
+    public void TheServersRate_AUniqueOfItsOwnBeatsAZero()
+    {
+        Assert.Equal(0, UniqueSorts.Rate(0, 10, 100, 100, 100));
+        Assert.Equal(0.5, UniqueSorts.Rate(0, 10, 0, 50, 0), 9);
+        Assert.Equal(0.25, UniqueSorts.Rate(5, 10, 100, 50, 100), 9);   // a tier set but not off still counts
+        Assert.Equal(0, UniqueSorts.Rate(10, 10, 100, 0, 100));
+        Assert.Equal(0, UniqueSorts.Rate(10, 10, 0, 100, 100));
+    }
+
+    [Fact]
     public void Limits_AreTheSettingsOwn()
     {
         foreach (string group in new[] { "uniques", "uniqueTypes", "uniqueItems" }) Assert.Equal(UniqueSettings.Max(group), DropEditor.MaxOf(group));

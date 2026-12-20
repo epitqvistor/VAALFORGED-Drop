@@ -426,7 +426,8 @@ public sealed class DropEditor
         {
             double Rate(string key) => _rates.TryGetValue((UniqueSorts.Types, key), out var r) ? value(r) / 100 : 1;
             return _tierTotal <= 0 || !_rates.TryGetValue((UniqueSorts.Tiers, u.Pool ?? ""), out var tier) ? 0
-                : value(tier) / _tierTotal / _byTier[u.Pool!].Count * Rate(u.Type ?? "") * Rate(UniqueSorts.All) * value(u) / 100;
+                : tier.Default / _tierTotal / _byTier[u.Pool!].Count
+                    * UniqueSorts.Rate(value(tier), tier.Default, Rate(u.Type ?? "") * 100, value(u), Rate(UniqueSorts.All) * 100);
         }
     }
 

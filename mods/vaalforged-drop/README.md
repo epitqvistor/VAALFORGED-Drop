@@ -36,6 +36,9 @@ chances. **Never drop** counts everywhere, though: a unique set to 0 (by itself,
 land on the ground from anything else becomes a rare of its base, or another allowed unique where only uniques have that
 base, and the log says so. League reward windows, vendors and divination card turn-ins are not on the ground and keep theirs.
 
+To keep one unique while its tier, its type or All uniques is off (0%), set that unique to a rate of its own: anything but
+100, e.g. 200. It then drops as if the one turned off were as usual, while the rest stay off.
+
 Not changed: anything else, including quality currency strongboxes, Ritual, Legion and other league reward
 windows, and Orbs of Dominance from bosses other than the Maven. Orb of Conflict drops only from The Black Star
 and The Infinite Hunger.

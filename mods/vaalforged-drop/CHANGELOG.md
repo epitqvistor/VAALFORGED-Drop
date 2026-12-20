@@ -1,5 +1,13 @@
 # Changelog — Vaalforged Drop
 
+## [0.19.4] - 2026-12-20
+
+### Changed
+- A single unique can now drop while its tier, its type or All uniques is off (0%): set the unique to any rate of its own
+  (anything but 100, e.g. 200) and it drops as if the one turned off were as usual. Before, turning a tier off left no way
+  to keep one of its uniques without turning the whole tier back on. The rest of that tier, type or All uniques stays off,
+  and a unique set to 0 still never drops. The tab's chances show the same.
+
 ## [0.19.3] - 2026-12-18
 
 ### Changed

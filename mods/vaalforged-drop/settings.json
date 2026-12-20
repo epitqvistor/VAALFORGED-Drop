@@ -320,7 +320,7 @@
     "uniques": {
       "type": "map",
       "label": "Unique tiers",
-      "description": "How many of the usual unique drops are of each tier, in percent: Tier 0 the rarest (Mageblood, Headhunter), Tier 5 the most common. Changing one changes that tier alone: less of it means fewer uniques, not more of the others.",
+      "description": "How many of the usual unique drops are of each tier, in percent: Tier 0 the rarest (Mageblood, Headhunter), Tier 5 the most common. Changing one changes that tier alone: less of it means fewer uniques, not more of the others. At 0 a tier drops only its uniques set to a rate of their own (anything but 100).",
       "default": {
         "Tier 0": 0.00944444,
         "Tier 1": 0.1,
@@ -374,7 +374,7 @@
     "uniqueItems": {
       "type": "map",
       "label": "Single uniques",
-      "description": "How often each unique drops, in percent of the usual: 100 is normal, 200 twice as often, 0 never. It counts on top of its tier and its type.",
+      "description": "How often each unique drops, in percent of the usual: 100 is normal, 200 twice as often, 0 never. It counts on top of its tier and its type; a unique set to anything but 100 still drops when its tier, its type or All uniques is at 0, as if that one were as usual.",
       "default": {
         "Abberath's Hooves": 100,
         "Abberath's Horn": 100,
