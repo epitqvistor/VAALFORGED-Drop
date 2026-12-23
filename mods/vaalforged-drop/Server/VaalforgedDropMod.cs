@@ -173,11 +173,9 @@ public sealed class VaalforgedDropMod : IMod
             string? refusal = Refusal(player);
             var (choices, defaults) = (_choices, Defaults());
             var (scarabs, cards, uniques) = (Scarabs(player), Cards(player), Uniques(player));
-            // A unique that does not drop in the player's league has no row.
             var entries = DropSettings.Entries(choices.FreeMode ? Values() : defaults, defaults)
-                .Where(e => e.Group != UniqueSorts.Items || uniques.SortOf(e.Key) is not null).Select(e => e.Group switch
+                .Where(e => e.Group != UniqueSorts.Items).Concat(UniqueEntries(choices, uniques)).Select(e => e.Group switch
             {
-                UniqueSorts.Items => uniques.SortOf(e.Key) is { } sort ? e with { Pool = sort.Tier, Type = sort.Type } : e,
                 DropEditor.ScarabWeights => e with { Pool = scarabs?.TierOfName(e.Key) },
                 DropEditor.CardWeights => e with { Pool = cards?.TierOfName(e.Key) },
                 _ => e,
@@ -189,6 +187,16 @@ public sealed class VaalforgedDropMod : IMod
             _mod.Log($"the tab could not be filled: {ex.Message}");
             return new(request.Id, false, false, "The server could not read the drop chances; see its log.", []);
         }
+    }
+
+    /// <summary>A row for every unique the server has in the player's league, with its value from the settings or 100.</summary>
+    static IEnumerable<DropEntry> UniqueEntries(Choices choices, UniquePool uniques)
+    {
+        var set = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (choices.FreeMode)
+            foreach (var (name, rate) in choices.UniqueItems) set[UniqueCatalog.NameKey(name)] = rate;
+        return uniques.Names.Order(StringComparer.OrdinalIgnoreCase).Select(name => (Name: name, Sort: uniques.SortOf(name)!.Value))
+            .Select(u => new DropEntry(UniqueSorts.Items, u.Name, u.Name, set.GetValueOrDefault(u.Name, 100), 100, u.Sort.Tier, u.Sort.Type));
     }
 
     DropState TabMode(Player player, DropModeRequest request)
@@ -221,7 +229,7 @@ public sealed class VaalforgedDropMod : IMod
             {
                 if (!_choices.FreeMode) return new(request.Id, false, "Turn free mode on first; nothing was saved.");
                 var values = Values();
-                if (DropSettings.Apply(values, request.Changes) is { } wrong) return new(request.Id, false, wrong);
+                if (DropSettings.Apply(values, request.Changes, IsUnique(player)) is { } wrong) return new(request.Id, false, wrong);
                 var saved = values.Deserialize<Choices>(Json)!;
                 _mod.SaveSettings(saved); // reloads the mod a moment later
                 _choices = saved;
@@ -256,8 +264,8 @@ public sealed class VaalforgedDropMod : IMod
                 if (name is null || DropSettings.PlaceOf(values, name, unique) is not var (group, key) || !unique && Find(key)?.Id != type.Id)
                     return No($"{name ?? type.Name} has no drop chance of its own in Vaalforged Drop.");
                 var change = DropSettings.Toggled(values, Defaults(), group, key);
-                if (values[group]![key]!.GetValue<double>() == change.Value) return No($"{name} is off by default. Give it a chance in the tab.");
-                if (DropSettings.Apply(values, [change]) is { } wrong) return No(wrong);
+                if (DropSettings.ValueOf(values, group, key) == change.Value) return No($"{name} is off by default. Give it a chance in the tab.");
+                if (DropSettings.Apply(values, [change], IsUnique(player)) is { } wrong) return No(wrong);
                 var saved = values.Deserialize<Choices>(Json)!;
                 _mod.SaveSettings(saved); // reloads the mod a moment later
                 _choices = saved;
@@ -281,13 +289,14 @@ public sealed class VaalforgedDropMod : IMod
         try
         {
             // Only what the tab lists is looked up.
-            if (Defaults()[group] is not JsonObject listed || !listed.ContainsKey(key))
-                return Answer([], false);
             if (group == UniqueSorts.Items)
             {
+                // A unique map lies on the base of any tier: a rule for it would be one for every map.
+                if (Uniques(player).SortOf(key) is not { } sort || sort.Type == UniqueSorts.Maps) return Answer([], false);
                 var (bases, others) = Uniques(player).BasesOf(key);
                 return Answer(bases, true, others);
             }
+            if (Defaults()[group] is not JsonObject listed || !listed.ContainsKey(key)) return Answer([], false);
             return Answer(DropSettings.PlaceOf(Defaults(), key, false) is not null && Find(key) is { } type ? [type] : [], false);
         }
         catch (Exception ex)
@@ -323,7 +332,7 @@ public sealed class VaalforgedDropMod : IMod
                 case PresetAction.Save:
                     if (!_choices.FreeMode) return Answer("Switch Preset to Free first: a preset holds your own chances.");
                     var values = Values();
-                    if (request.Changes is { Length: > 0 } changes && DropSettings.Apply(values, changes) is { } bad) return Answer(bad);
+                    if (request.Changes is { Length: > 0 } changes && DropSettings.Apply(values, changes, IsUnique(player)) is { } bad) return Answer(bad);
                     name = DropPresets.CleanName(name);
                     var differences = DropSettings.Differences(values, Defaults());
                     return Answer(_presets.Save(name, Program.CharacterName(player), differences, request.Replace),
@@ -637,6 +646,9 @@ public sealed class VaalforgedDropMod : IMod
         _qualityMonster = choices.Quality.GetValueOrDefault("Rare monster is a quality monster") / 100;
     }
 
+    /// <summary>Whether a name is one of the uniques the server has for the player.</summary>
+    Func<string, bool> IsUnique(Player player) => name => Uniques(player).SortOf(name) is not null;
+
     UniquePool Uniques(Player player)
     {
         var (drops, data, revision) = (Game.DropsFor(player), DropDataProvider.Default.Current, Game.UniquesFor(player).Revision);
@@ -647,8 +659,8 @@ public sealed class VaalforgedDropMod : IMod
             _pools[drops] = (data, revision, pool);
             static string Names(string what, List<string> names) => names.Count == 0 ? ""
                 : $"; {what}: {string.Join(", ", names.Take(10))}{(names.Count > 10 ? $" and {names.Count - 10} more" : "")}";
-            _mod.Log($"{pool.Count} uniques drop anywhere{Names("only from their own encounter or boss (Never drop counts)", pool.Elsewhere)}"
-                + $"{Names("no uniques, ignored", pool.Unknown)}{Names("not in the settings", pool.Unlisted)}.");
+            _mod.Log($"{pool.Count} uniques drop anywhere, {pool.OwnCount} only from a source of their own (they can be turned off or made rarer)"
+                + $"{Names("no uniques, ignored", pool.Unknown)}{Names("drop anywhere, new or another mod's", pool.Unlisted)}.");
             return pool;
         }
     }
@@ -900,30 +912,34 @@ public sealed class VaalforgedDropMod : IMod
 
     Item OnGround(Player player, Item item)
     {
-        // The last word on a unique set never to drop, wherever it comes from: a boss's own table, a league encounter,
-        // another mod. Kills and containers have already left those out.
-        if (item.Rarity == ItemRarity.Unique && Uniques(player).Never(item)) return Instead(player, item);
+        // The last word on a unique turned off, wherever it comes from: a boss's own table, a league encounter, another mod.
+        // Kills and containers have already left those out. One with a source of its own set rarer is thinned here.
+        if (item.Rarity == ItemRarity.Unique && Uniques(player).Kept(item) is < 1 and var kept && Random.Shared.NextDouble() >= kept)
+            return Instead(player, item);
         if (_ground.TryGetValue(item.TypeHash, out var split))
             return split.Reroll(item, ServerLevels.AreaLevel(player.Layout.Id), Random.Shared);
         // A Scrying Orb is made for the area it dropped in; without one it cannot be used.
         return item.TypeHash == _scryingOrb && item.ScryingAreaHash is null ? item with { ScryingAreaHash = player.Layout.Hash } : item;
     }
 
-    /// <summary>What lies on the ground in place of a unique set never to drop: a rare of its base, or where only uniques
-    /// have that base, another unique the settings allow. Nothing allowed at all: the item stays, and the log says so.</summary>
+    /// <summary>What lies on the ground in place of a unique left out: a rare of its base. Where only uniques have that base,
+    /// another unique the settings allow for one that drops anywhere, and a Scroll of Wisdom for one with a source of its own
+    /// (a map, a boss's jewel). Nothing at all: the item stays, and the log says so.</summary>
     Item Instead(Player player, Item item)
     {
         var pool = Uniques(player);
         string name = pool.ListedNameOf(item) ?? "a unique";
         if (Program.Items.ByHash(item.TypeHash) is not { } type) return item;
-        var drop = new ItemDrops.Drop(item, type);
         var rng = Random.Shared;
         var instead = KindOf(type) is { } kind && UniquePool.DropsPlain(type)
-                ? Remade(player, drop, kind == ItemMath.Kind.Flask ? 1 : 2, rng)
-                : pool.Roll(Math.Clamp(ServerLevels.AreaLevel(player.Layout.Id), 1, 100), item.ItemLevel,
-                    Game.MapRunOf(player) is { Area.Tier: > 0 }, rng);
-        _mod.Log(instead is null ? $"unique: {name} is set never to drop but nothing else could take its place; it stays."
-            : $"unique: {name} is set never to drop; a {(instead.Item.Rarity == ItemRarity.Unique ? "unique the settings allow" : instead.Item.Rarity.ToString().ToLowerInvariant())} lies there instead.");
-        return instead?.Item ?? item;
+                ? Remade(player, new(item, type), kind == ItemMath.Kind.Flask ? 1 : 2, rng)?.Item
+            : pool.NameOf(item) is not null
+                ? pool.Roll(Math.Clamp(ServerLevels.AreaLevel(player.Layout.Id), 1, 100), item.ItemLevel,
+                    Game.MapRunOf(player) is { Area.Tier: > 0 }, rng)?.Item
+            : Find("Scroll of Wisdom") is { } scroll ? ItemCatalog.Create(scroll) : null;
+        _mod.Log(instead is null ? $"unique: {name} is left out by the settings but nothing else could take its place; it stays."
+            : $"unique: {name} is left out by the settings; a {(instead.Rarity == ItemRarity.Unique ? "unique they allow"
+                : instead.TypeHash == item.TypeHash ? instead.Rarity.ToString().ToLowerInvariant() + " of its base" : "Scroll of Wisdom")} lies there instead.");
+        return instead ?? item;
     }
 }

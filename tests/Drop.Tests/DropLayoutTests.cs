@@ -190,7 +190,7 @@ public class DropLayoutTests
     {
         var group = DropEditor.Groups.First(g => g.Id == "uniques");
         DropEntry[] rows = [new("uniques", "Tier 0", "", 1, 1), new("uniqueTypes", UniqueSorts.All, "", 100, 100), new("uniqueTypes", "Belts", "Belts", 100, 100),
-            new("uniqueItems", "Headhunter", "Headhunter", 100, 100, "Tier 0", "Belts")];
+            new("uniqueItems", "Headhunter", "Headhunter", 100, 100, "Tier 0", "Belts"), new("uniqueItems", "Cortex", "Cortex", 100, 100, UniqueSorts.OwnSource, "Maps")];
         float room = 2 * (DropLayout.For(kind).DetailWidth - 2 * DropLayout.Inset) * 0.93f; // a line ends at a word
         Assert.All(rows, r => Assert.True(DropText.Line(DropEditor.Help(group, r), "SmallNormal") <= room, $"{DropEditor.Help(group, r)}: {DropText.Line(DropEditor.Help(group, r), "SmallNormal")} in {room}"));
     }

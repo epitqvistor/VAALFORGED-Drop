@@ -10,6 +10,13 @@ public static class UniqueSorts
     /// <summary>The rate of every unique at once; it is with the types.</summary>
     public const string All = "All uniques";
 
+    /// <summary>In place of a tier: the unique drops only from a source of its own (a boss, a league, a recipe), which rolls it
+    /// itself. The settings can turn it off or make it rarer there, not more common.</summary>
+    public const string OwnSource = "Own";
+
+    /// <summary>The types of what is no equipment: unique maps, and the rest (fragments, contracts, relics, fishing rods).</summary>
+    public const string Maps = "Maps", Other = "Other";
+
     /// <summary>The tiers by their key in the settings, the rarest first, as the tab names them.</summary>
     public static readonly Dictionary<string, string> TierNames = new(StringComparer.Ordinal)
     {
@@ -17,8 +24,8 @@ public static class UniqueSorts
         ["Tier 3"] = "T3 Uncommon", ["Tier 4"] = "T4 Common", ["Tier 5"] = "T5 Most common",
     };
 
-    /// <summary>"Tier 3" as a unique's row says it: "T3".</summary>
-    public static string Short(string tier) => tier.Length > 0 ? $"T{tier[^1]}" : "";
+    /// <summary>"Tier 3" as a unique's row says it: "T3"; nothing for one without a tier.</summary>
+    public static string Short(string tier) => tier == OwnSource ? "" : tier.Length > 0 ? $"T{tier[^1]}" : "";
 
     /// <summary>The types under the titles the tab has them.</summary>
     public static readonly (string Title, string[] Types)[] Families =
@@ -27,6 +34,7 @@ public static class UniqueSorts
         ("Armour", ["Body armours", "Boots", "Gloves", "Helmets", "Quivers", "Shields"]),
         ("Weapons", ["Axes", "Bows", "Claws", "Daggers", "Maces", "Sceptres", "Staves", "Swords", "Wands"]),
         ("Flasks and jewels", ["Flasks", "Jewels", "Tinctures"]),
+        ("Maps and the rest", [Maps, Other]),
     ];
 
     /// <summary>The type of an item class ("Two Hand Axe" is one of the Axes), or null for a class no type has.</summary>
@@ -53,6 +61,7 @@ public static class UniqueSorts
         "LifeFlask" or "ManaFlask" or "HybridFlask" or "UtilityFlask" or "UtilityFlaskCritical" => "Flasks",
         "Jewel" or "AbyssJewel" => "Jewels",
         "Tincture" => "Tinctures",
+        "Map" or "MapKey" => Maps,
         _ => null,
     };
 
@@ -85,6 +94,11 @@ public static class UniqueSorts
         }
         return tierShare / tierDefault * (type / 100) * (item / 100) * (all / 100);
     }
+
+    /// <summary>How many of the drops of a unique with a source of its own stay (1: all). Only its own rate thins it; its type or
+    /// "All uniques" turned off (0) turns it off too, unless it has a rate of its own. Above 100 is as 100.</summary>
+    public static double Kept(double type, double item, double all) =>
+        item <= 0 || !Own(item) && (type <= 0 || all <= 0) ? 0 : Math.Min(1, item / 100);
 
     /// <summary>Whether a unique's rate is its own: set to anything but the usual 100.</summary>
     public static bool Own(double item) => Math.Abs(item - 100) > 1e-9;
