@@ -54,6 +54,16 @@ public sealed class DropEditor
     /// <summary>A rate in percent of the usual: of a type of uniques, of one unique, or of all.</summary>
     public static bool IsRate(DropEntry e) => e.Group is UniqueSorts.Types or UniqueSorts.Items;
 
+    /// <summary>A unique only a source of its own drops (a boss, a league, a recipe): its row says how many of those drops stay.</summary>
+    static bool HasOwnSource(DropEntry e) => e.Group == UniqueSorts.Items && e.Pool == UniqueSorts.OwnSource;
+
+    /// <summary>The row shows how much is left of the usual, not a share of the unique drops: such a unique, or a type that has
+    /// no others (maps).</summary>
+    public bool OfItsUsual(DropEntry e) => HasOwnSource(e) || IsUniqueType(e) && UniquesOf(e) is { Count: > 0 } all && all.All(HasOwnSource);
+
+    /// <summary>The title over those uniques in an open type.</summary>
+    const string OwnSection = "From a boss, league or recipe";
+
     static bool IsUniqueType(DropEntry e) => e.Group == UniqueSorts.Types && e.Key != UniqueSorts.All;
 
     /// <summary>The card tiers as the tab names them.</summary>
@@ -170,7 +180,7 @@ public sealed class DropEditor
             foreach (var type in types)
             {
                 rows.Add(type);
-                if (IsOpen(type)) rows.AddRange(Ordered(UniquesOf(type)));
+                if (IsOpen(type)) rows.AddRange(Opened(type, _ => true));
             }
             rows.AddRange(Ordered(group.Where(e => !IsUniqueType(e) && !types.Any(t => e.Group == UniqueSorts.Items && t.Key == e.Type && IsOpen(t)))));
         }
@@ -227,10 +237,18 @@ public sealed class DropEditor
             foreach (var type in Ordered(found))
             {
                 rows.Add(type);
-                if (IsOpen(type)) rows.AddRange(Ordered(UniquesOf(type).Where(Listed)));
+                if (IsOpen(type)) rows.AddRange(Opened(type, Listed));
             }
         }
         return rows;
+    }
+
+    /// <summary>What an open type of uniques lists: those that drop anywhere, then the others under a title of their own.</summary>
+    IEnumerable<DropEntry> Opened(DropEntry type, Func<DropEntry, bool> listed)
+    {
+        var uniques = UniquesOf(type).Where(listed).ToList();
+        var own = uniques.Where(HasOwnSource).ToList();
+        return Ordered(uniques.Where(e => !HasOwnSource(e))).Concat(own.Count > 0 ? Ordered(own).Prepend(Caption(OwnSection)) : []);
     }
 
     /// <summary>The uniques of a type, of a tier, or all of them.</summary>
@@ -264,7 +282,8 @@ public sealed class DropEditor
         if (!Current.Share || Searching) return (0, 0);
         double types = 0, plain = 0;
         foreach (var e in Visible)
-            if (KindOf(e) == RowKind.Type) types = Math.Max(types, Chance(e) ?? 0);
+            if (OfItsUsual(e)) continue;
+            else if (KindOf(e) == RowKind.Type) types = Math.Max(types, Chance(e) ?? 0);
             else if (KindOf(e) == RowKind.Plain && !IsRate(e)) plain = Math.Max(plain, Chance(e) ?? 0);
         return (types, plain);
     }
@@ -274,6 +293,7 @@ public sealed class DropEditor
     {
         TierSection when caption.Group == UniqueSorts.Tiers => "how rare a unique is",
         TierSection => $"total {ChanceText(_entries.Where(e => e.Group == caption.Group).Sum(Value))}",
+        OwnSection => "100% is as usual",
         TypeSection => $"{Visible.Count(e => KindOf(e) == RowKind.Type)} types - scarabs of the type, all tiers",
         _ => UniqueSorts.Families.FirstOrDefault(f => f.Title == caption.Label) is { Types: { } types }
             ? $"{types.Sum(t => _byType.GetValueOrDefault(t)?.Count(Listed) ?? 0)} uniques" : "",
@@ -306,7 +326,7 @@ public sealed class DropEditor
     public void Load(DropEntry[] entries)
     {
         _entries = entries;
-        _uniques = [.. entries.Where(e => e.Group == UniqueSorts.Items).OrderBy(e => e.Pool, StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.OrdinalIgnoreCase)];
+        _uniques = [.. entries.Where(e => e.Group == UniqueSorts.Items).OrderBy(HasOwnSource).ThenBy(e => e.Pool, StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.OrdinalIgnoreCase)];
         _byTier = _uniques.GroupBy(e => e.Pool ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         _byType = _uniques.GroupBy(e => e.Type ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         _rates = entries.Where(e => e.Group is UniqueSorts.Tiers or UniqueSorts.Types or "scarabs" or "cardTiers").GroupBy(e => (e.Group, e.Key)).ToDictionary(g => g.Key, g => g.First());
@@ -467,6 +487,8 @@ public sealed class DropEditor
         if (ScarabChance(e) is { } chance) return chance <= 0 ? "never" : OneIn(1 / chance);
         if (IsHeader(e)) return "";
         if (e.Group == "cardTiers") return Chance(e) is > 0 and var card ? OneIn(100 / card) : "never";
+        if (OfItsUsual(e))
+            return UniqueChance(e, Value) switch { 0 => "never", 1 => "as usual", var kept => $"x{kept!.Value.ToString("0.####", CultureInfo.InvariantCulture)}" };
         if (UniqueChance(e, Value) is { } unique)
             return unique <= 0 ? "never" : e.Key != UniqueSorts.All ? OneIn(1 / unique)
                 : Math.Abs(unique - 1) < 0.0005 ? "as usual" : "x" + ChanceText(unique).TrimEnd('%');
@@ -514,13 +536,18 @@ public sealed class DropEditor
     double? UniqueChance(DropEntry e, Func<DropEntry, double> value)
     {
         if (IsHeader(e) || GroupOf(e.Group) != UniqueSorts.Tiers) return null;
+        // One with a source of its own, or a type of only such: how many of the usual drops stay.
+        if (OfItsUsual(e))
+            return HasOwnSource(e) ? UniqueSorts.Kept(Rate(e.Type ?? "") * 100, value(e), Rate(UniqueSorts.All) * 100)
+                : value(e) <= 0 || Rate(UniqueSorts.All) <= 0 ? 0 : 1;
         if (e.Group == UniqueSorts.Items) return One(e);
         // Without its uniques (none reached the tab) a tier is what it is set to.
-        return _uniques.Count == 0 ? value(e) / 100 : UniquesOf(e).Sum(One);
+        return _uniques.Count == 0 ? value(e) / 100 : UniquesOf(e).Where(u => !HasOwnSource(u)).Sum(One);
+
+        double Rate(string key) => _rates.TryGetValue((UniqueSorts.Types, key), out var r) ? value(r) / 100 : 1;
 
         double One(DropEntry u)
         {
-            double Rate(string key) => _rates.TryGetValue((UniqueSorts.Types, key), out var r) ? value(r) / 100 : 1;
             return _tierTotal <= 0 || !_rates.TryGetValue((UniqueSorts.Tiers, u.Pool ?? ""), out var tier) ? 0
                 : tier.Default / _tierTotal / _byTier[u.Pool!].Count
                     * UniqueSorts.Rate(value(tier), tier.Default, Rate(u.Type ?? "") * 100, value(u), Rate(UniqueSorts.All) * 100);
@@ -582,7 +609,7 @@ public sealed class DropEditor
         }
         else if (e.Group is "scarabs" or "cardTiers")
             found = _entries.Where(x => x.Group == WeightsOf(e.Group) && x.Pool == e.Key);
-        else return IsUniqueType(e) || e.Group == UniqueSorts.Tiers ? [.. UniquesOf(e).OrderByDescending(x => UniqueChance(x, Value) ?? 0)] : [];
+        else return IsUniqueType(e) || e.Group == UniqueSorts.Tiers ? [.. UniquesOf(e).OrderBy(HasOwnSource).ThenByDescending(x => UniqueChance(x, Value) ?? 0)] : [];
         return [.. found.OrderByDescending(x => ScarabChance(x) ?? 0)];
     }
 
@@ -609,6 +636,7 @@ public sealed class DropEditor
         UniqueSorts.Tiers => "How many of the usual uniques are of this tier. The others stay.",
         UniqueSorts.Types when e.Key == UniqueSorts.All => "How many uniques drop in all. 100% is as usual, 0% is none.",
         UniqueSorts.Types => "How often they drop: 100% is as usual. Never drop turns them all off.",
+        UniqueSorts.Items when HasOwnSource(e) => "Only from a boss, league or recipe. 50% keeps half, 0% none.",
         UniqueSorts.Items => $"{UniqueSorts.Short(e.Pool ?? "")} unique. 100% is as usual, 200% is twice as often, 0% is never.",
         "cardTiers" => "How many of the usual cards are of this tier. The others stay.",
         _ => $"{group.Line1} {group.Line2}",

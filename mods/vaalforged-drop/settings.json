@@ -339,7 +339,7 @@
     "uniqueTypes": {
       "type": "map",
       "label": "Unique types",
-      "description": "How often each type of unique drops, in percent of the usual: 100 is normal, 50 half as often, 0 never. All uniques counts for every one of them. Uniques only a boss, league or encounter gives are not changed.",
+      "description": "How often each type of unique drops, in percent of the usual: 100 is normal, 50 half as often, 0 never. All uniques counts for every one of them. Uniques only a boss, league or recipe gives count 0 alone: it turns them off too.",
       "default": {
         "All uniques": 100,
         "Amulets": 100,
@@ -362,7 +362,9 @@
         "Wands": 100,
         "Flasks": 100,
         "Jewels": 100,
-        "Tinctures": 100
+        "Tinctures": 100,
+        "Maps": 100,
+        "Other": 100
       },
       "maxItems": 60,
       "value": {
@@ -374,7 +376,7 @@
     "uniqueItems": {
       "type": "map",
       "label": "Single uniques",
-      "description": "How often each unique drops, in percent of the usual: 100 is normal, 200 twice as often, 0 never. It counts on top of its tier and its type; a unique set to anything but 100 still drops when its tier, its type or All uniques is at 0, as if that one were as usual.",
+      "description": "How often each unique drops, in percent of the usual: 100 is normal, 200 twice as often, 0 never. It counts on top of its tier and its type; a unique set to anything but 100 still drops when its tier, its type or All uniques is at 0, as if that one were as usual. Every other unique the server knows can be set here too, by its name: one that only a boss, league or recipe gives can be turned off or made rarer, not more common.",
       "default": {
         "Abberath's Hooves": 100,
         "Abberath's Horn": 100,
@@ -1052,7 +1054,7 @@
         "Zeel's Amplifier": 100,
         "Zerphi's Last Breath": 100
       },
-      "maxItems": 1500,
+      "maxItems": 5000,
       "value": {
         "type": "number",
         "min": 0,

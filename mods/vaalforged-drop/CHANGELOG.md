@@ -1,5 +1,23 @@
 # Changelog — Vaalforged Drop
 
+## [0.22.0] - 2026-12-23
+
+### Added
+- **Every unique the server knows is in the tab**: 1383 of them, up from 661. New are the uniques only a boss, a league or a
+  recipe gives (Progenesis, Nimis, Watcher's Eye...), replicas, corrupted ones, unique maps, fragments, contracts, relics
+  and fishing rods. They stand in their type under **From a boss, league or recipe**; **Maps** and **Other** are new types.
+- Those can be turned off, or made rarer (50% keeps half). They cannot be made more common: their source rolls them. What is
+  left out becomes a rare of its base on the ground, or a Scroll of Wisdom where only uniques have that base.
+- Uniques of other mods are in the list too, once the mod adds them to the server's unique catalogue.
+- The hotkey (Alt+V) and the loot filter section work for all of them; a filter cannot tell unique maps apart, so those have
+  no filter rule.
+
+### Changed
+- A type of uniques or **All uniques** set to 0 now turns off those uniques as well, unless one has a rate of its own. A type
+  or All set to anything else leaves them as they are.
+- The 14 uniques of single encounters that were in the settings (Stormblood, Seablister...) belong to them now, so a tier
+  turned off no longer counts for these.
+
 ## [0.21.1] - 2026-12-23
 
 ### Fixed

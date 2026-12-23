@@ -20,8 +20,8 @@ The server still decides *whether* something drops. The shares decide *what* it 
 | `quantity` | How much monsters drop (1 is normal, up to 10): all items, rarity, gold, maps, scarabs, cards, and how currency, equipment, gems and flasks weigh against each other. |
 | `rarities` | Chance that equipment a monster drops is unique, rare or magic, by the monster's rarity, before increased item rarity. Containers keep their own. Nothing guaranteed, made by another mod or from a boss's own table changes. |
 | `uniques` | How many of the usual unique drops are of each tier, T0 (Mageblood, Headhunter) to T5. The tiers are the server's own; of its T0 and T1, 34 uniques are in those tiers here and the rest count as T2. A tier with nothing for the area level gives way to the next more common one. |
-| `uniqueTypes` | How often each type of unique drops (Belts, Rings, Jewels...), in percent of the usual: 100 is normal, 0 never. *All uniques* counts for every one of them. |
-| `uniqueItems` | The same for each single unique, on top of its tier and its type. |
+| `uniqueTypes` | How often each type of unique drops (Belts, Rings, Jewels...), in percent of the usual: 100 is normal, 0 never. *All uniques* counts for every one of them. Uniques with a source of their own (below) go by a 0 here alone. |
+| `uniqueItems` | The same for each single unique, on top of its tier and its type. The file lists 675; every other unique the server knows can be set by its name too, in the tab or here. |
 | `quality` | Quality of dropped weapons, armour and flasks (not jewellery, jewels, quivers, gems or maps). "Quality monster" chances are for rare monsters whose items have 1 to 30% quality; the game data gives none of them that, so *Rare monster is a quality monster* sets how many are (0 by default). |
 | `cardTiers` | Which tier it is when a monster in a map drops a divination card: T0 (the chase cards, from about 5 divine) to T5 (below 1 chaos). The defaults are the tiers' shares of the card weights, so a card's chance is its weight against all cards. Changing one changes that tier alone. A tier with no card in that map takes no part. In the campaign the server's own pick stays. |
 | `cardWeights` | How likely each card is, times 10000 (each stands alone: one turned off or raised leaves the others as they are): its share of 3.18 to 3.29 Stacked Deck openings; boss cards, which decks never give, from their price; five cards disabled in the game at 0; T0 and T1 ordered by price, so a dearer chase card is never more common; and no card rarer than the median card of a more valuable tier. In the tab they are under Cards, by tier. |
@@ -31,10 +31,18 @@ The server still decides *whether* something drops. The shares decide *what* it 
 
 Each unique stands alone: one that is rarer or turned off leaves fewer uniques, not more of the others. From monsters an
 ordinary item drops in its place; a container gives a rare (a flask, a magic one) of the same base. This is for uniques that
-drop anywhere; those only a boss, a league or an encounter gives, corrupted ones and those of other mods keep their own
-chances. **Never drop** counts everywhere, though: a unique set to 0 (by itself, its type, its tier or All uniques) that would
-land on the ground from anything else becomes a rare of its base, or another allowed unique where only uniques have that
-base, and the log says so. League reward windows, vendors and divination card turn-ins are not on the ground and keep theirs.
+drop anywhere. **Never drop** counts for them from other sources too: one set to 0 (by itself, its type, its tier or All
+uniques) that would land on the ground from a boss's own table or another mod becomes a rare of its base, or another allowed
+unique where only uniques have that base, and the log says so.
+
+The other uniques have a **source of their own** (a boss, a league, a recipe), which rolls them: boss and league uniques,
+replicas, corrupted ones, unique maps, fragments, contracts and relics. In the tab they are in their type under *From a boss,
+league or recipe*. They can be turned off or made rarer, not more common: at 50 half of those that would land on the ground
+stay, and the rest become a rare of their base, or a Scroll of Wisdom where only uniques have that base. They have no tier;
+their type or All uniques at 0 turns them off, any other value there leaves them as they are.
+
+A unique of another mod is in the list once that mod adds it to the server's unique catalogue. League reward windows, vendors
+and divination card turn-ins are not on the ground and keep their uniques.
 
 To keep one unique while its tier, its type or All uniques is off (0%), set that unique to a rate of its own: anything but
 100, e.g. 200. It then drops as if the one turned off were as usual, while the rest stay off.
@@ -66,8 +74,8 @@ what never drops; the search finds it still.
 
 **Alt+V** turns an item off without the tab: point at it in your inventory or stash, or hold it on the cursor. Pressed
 again on an item that is off, it goes back to its default chance, not to one you had set. It saves at once, for everyone on the server,
-and needs free mode and the `/item` chat command. It covers currency, scarabs, cards and uniques with a chance of their own in the
-tab, but not items on the ground. The key can be changed in the game's options, under Input. It needs LECE, not All The Commands.
+and needs free mode and the `/item` chat command. It covers currency, scarabs, cards that have a chance of their own in the
+tab, and every unique, but not items on the ground. The key can be changed in the game's options, under Input. It needs LECE, not All The Commands.
 
 ### Loot filter
 
@@ -82,6 +90,7 @@ for the item, at size 38 or more, and the same one for every stack size. The gam
   `.filter` file in use. The first rule in a file asks for a second click and first copies the file to
   `<name>.filter.vaalforged-backup` in the same folder.
 - **Uniques:** a filter knows only the base, so a rule for a unique counts for every unique of that base; the panel names them.
+  Unique maps have no rule: it would count for every map.
 - **Online filters** are downloaded anew by the game, so they cannot be changed. Save a copy as a file and use that.
 - If the filter is replaced by a newer version, your rules are gone with the old file.
 

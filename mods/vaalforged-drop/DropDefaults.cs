@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Vaalytics.Mods.VaalforgedDrop;
@@ -28,7 +29,7 @@ public static class DropDefaults
 
     /// <summary>The values in the shape of this version: what the player set, on <paramref name="own"/> defaults. A value that
     /// is the default of the <paramref name="installed"/> file is not the player's, names this version does not have are
-    /// left out, and the old chances of single uniques become their rates (<see cref="UniqueSorts.FromOld"/>).</summary>
+    /// left out (but for single uniques: the server knows more of them than the file lists), and the old chances of single uniques become their rates (<see cref="UniqueSorts.FromOld"/>).</summary>
     public static JsonObject Upgrade(JsonObject values, JsonObject installed, JsonObject own)
     {
         var result = own.DeepClone().AsObject();
@@ -39,6 +40,9 @@ public static class DropDefaults
             foreach (var (key, _) in group)
                 if (Set(from?[key], file?[key])) result[name]![key] = from![key]!.DeepClone();
         }
+        foreach (var (key, value) in values[UniqueSorts.Items] as JsonObject ?? [])
+            if (result[UniqueSorts.Items] is JsonObject uniques && !uniques.ContainsKey(key) && value is not null
+                && UniqueSorts.Own(value.Deserialize<double>()) && Set(value, installed[UniqueSorts.Items]?[key])) uniques[key] = value.DeepClone();
         foreach (var (key, value) in values[UniqueSorts.Tiers] as JsonObject ?? [])
             if (Set(value, installed[UniqueSorts.Tiers]?[key]) && UniqueSorts.FromOld(UniqueSorts.Tiers, key, value!.GetValue<double>()) is { } rate
                 && result[UniqueSorts.Items]?[rate.Key] is { } now && now.GetValue<double>() == 100) result[UniqueSorts.Items]![rate.Key] = rate.Value;

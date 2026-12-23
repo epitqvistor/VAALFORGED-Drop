@@ -57,6 +57,77 @@ public class UniqueTests
         Assert.Equal(UniqueSorts.All, editor.Selected!.Key);
     }
 
+    static DropEntry Own(string name, string type) => new("uniqueItems", name, name, 100, 100, UniqueSorts.OwnSource, type);
+
+    /// <summary>The belts and jewels of <see cref="Editor"/>, a belt only a boss drops, and a unique map.</summary>
+    static DropEditor WithOwn()
+    {
+        var editor = Editor();
+        editor.Load([.. editor.Entries, Type("Maps"), Own("Boss Belt", "Belts"), Own("Cortex", "Maps")]);
+        return editor;
+    }
+
+    [Fact]
+    public void OwnSource_StandsUnderItsOwnTitle_AndLeavesTheOthersChances()
+    {
+        var (plain, editor) = (Editor(), WithOwn());
+        foreach (string key in new[] { UniqueSorts.All, "Tier 0", "Belts", "Headhunter" }) Assert.Equal(Chance(plain, key), Chance(editor, key));
+        foreach (string type in new[] { "Belts", "Maps" }) editor.Click(editor.Visible.ToList().FindIndex(e => e.Key == type), 1000);
+        Assert.Equal(["Belts", "Headhunter", "Mageblood", "Wurm's Molt", "From a boss, league or recipe", "Boss Belt", "Rings"],
+            editor.Visible.Select(e => e.Label).SkipWhile(l => l != "Belts").TakeWhile(l => l != "Flasks and jewels"));
+        Assert.Equal(["Maps and the rest", "Maps", "From a boss, league or recipe", "Cortex"], editor.Visible.Select(e => e.Label).TakeLast(4));
+        Assert.Equal((100, "as usual"), (Chance(editor, "Cortex"), editor.Odds(Find(editor, "Cortex"))));
+        Assert.Equal((100, "as usual"), (Chance(editor, "Maps"), editor.Odds(Find(editor, "Maps"))));
+        Assert.Equal(Chance(plain, "Belts"), editor.TopChances().Types, 6); // the bars measure only shares
+    }
+
+    [Fact]
+    public void OwnSource_IsThinnedByItsOwnRate_AndTurnedOffByItsTypeOrAll()
+    {
+        var editor = WithOwn();
+        editor.Set(Find(editor, "Belts"), 50); // rarer, not off: the boss's belt stays
+        Assert.Equal(100, Chance(editor, "Boss Belt"));
+        editor.Set(Find(editor, "Boss Belt"), 50);
+        Assert.Equal((50, "x0.5"), (Chance(editor, "Boss Belt"), editor.Odds(Find(editor, "Boss Belt"))));
+        editor.Set(Find(editor, UniqueSorts.All), 0);
+        Assert.Equal(50, Chance(editor, "Boss Belt")); // its own rate
+        Assert.Equal((0, "never"), (Chance(editor, "Cortex"), editor.Odds(Find(editor, "Cortex"))));
+        Assert.Equal((0, "never"), (Chance(editor, "Maps"), editor.Odds(Find(editor, "Maps"))));
+        editor.Set(Find(editor, "Boss Belt"), 300);
+        Assert.Equal(100, Chance(editor, "Boss Belt"));
+        editor.Set(Find(editor, "Boss Belt"), 0);
+        Assert.Equal(0, Chance(editor, "Boss Belt"));
+    }
+
+    [Theory]
+    [InlineData(100, 100, 100, 1)]
+    [InlineData(50, 100, 50, 1)]
+    [InlineData(0, 100, 100, 0)]
+    [InlineData(100, 100, 0, 0)]
+    [InlineData(0, 25, 0, 0.25)]
+    [InlineData(100, 200, 100, 1)]
+    [InlineData(100, 0, 100, 0)]
+    public void Kept_OfAUniqueWithItsOwnSource(double type, double item, double all, double kept) => Assert.Equal(kept, UniqueSorts.Kept(type, item, all));
+
+    /// <summary>A unique the settings do not list by default can be set, is kept over an update and is in a preset.</summary>
+    [Fact]
+    public void AnUnlistedUnique_IsSetSavedAndKept()
+    {
+        static JsonObject Declared() => DropDefaults.Of(DropDefaults.Declared());
+        var (values, defaults) = (Declared(), Declared());
+        var off = DropSettings.Toggled(values, defaults, UniqueSorts.Items, "Cortex");
+        Assert.Equal(0, off.Value);
+        Assert.NotNull(DropSettings.Apply(values, [off]));
+        Assert.NotNull(DropSettings.Apply(values, [new("currency", "Cortex", 1)], _ => true));
+        Assert.Null(DropSettings.Apply(values, [off], name => name == "Cortex"));
+        Assert.Equal([off], DropSettings.Differences(values, defaults));
+        var upgraded = DropDefaults.Upgrade(values, Declared(), Declared());
+        Assert.Equal(0, DropSettings.ValueOf(upgraded, UniqueSorts.Items, "Cortex"));
+        Assert.Equal(100, DropSettings.Toggled(upgraded, defaults, UniqueSorts.Items, "Cortex").Value);
+        values[UniqueSorts.Items]!["Cortex"] = 100;
+        Assert.False(DropDefaults.Upgrade(values, Declared(), Declared())[UniqueSorts.Items]!.AsObject().ContainsKey("Cortex"));
+    }
+
     [Fact]
     public void AType_OpensToItsUniquesRarestFirst_AndIsTheRowToEdit()
     {

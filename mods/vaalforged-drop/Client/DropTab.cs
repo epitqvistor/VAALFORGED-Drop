@@ -376,7 +376,7 @@ internal sealed partial class DropTab(IClientContext context)
         Place(r.Chance, _sizes.ChanceLeft, 0f, trend == 0 ? _sizes.ChanceWidth : _sizes.ChanceWidthWithArrow, high, _sizes.RowWidth, high);
         SetText(r.Chance, caption ? "" : ChanceShown(e));
         Colour(r.Chance, own ? Changed : child ? TextMuted : Text);
-        ShowMeter(r, e, caption ? 0 : e.Key == UniqueSorts.All ? 100 : kind == RowKind.Plain ? _top.Plain : _top.Types);
+        ShowMeter(r, e, caption || _editor.OfItsUsual(e) ? 0 : e.Key == UniqueSorts.All ? 100 : kind == RowKind.Plain ? _top.Plain : _top.Types);
         SetText(r.Default, caption ? "" : DefaultShown(e));
         Colour(r.Default, trend != 0 ? Text : Same);
         SetText(r.Odds, caption ? "" : _editor.Odds(e));
@@ -429,6 +429,7 @@ internal sealed partial class DropTab(IClientContext context)
         Put("item_value", value);
         Put("item_line", $"default {DropEditor.Shown(s, s.Default)} - " + (DropEditor.IsWeight(s) ? $"{ChanceShown(s)} of all, {odds}"
             : s.Key == UniqueSorts.All ? odds == "as usual" ? odds : $"{ChanceShown(s)} of the usual"
+            : _editor.OfItsUsual(s) ? odds
             : DropEditor.IsRate(s) ? $"{ChanceShown(s)} of uniques, {odds}"
             : group.Share ? $"{odds} drops" : odds));
         // The default and the odds stand right after the value, whatever its length.
