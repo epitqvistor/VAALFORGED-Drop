@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="..\..\mods\vaalforged-drop\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <Compile Include="..\..\mods\vaalforged-drop\Server\DropSettings.cs" Link="Shared\DropSettings.cs" />
+    <Compile Include="..\..\mods\vaalforged-drop\Client\LootFilterFile.cs" Link="Shared\LootFilterFile.cs" />
     <EmbeddedResource Include="..\..\mods\vaalforged-drop\settings.json" LogicalName="settings.json" />
   </ItemGroup>
   <ItemGroup>

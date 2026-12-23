@@ -1,5 +1,25 @@
 # Changelog — Vaalforged Drop
 
+## [0.21.1] - 2026-12-23
+
+### Fixed
+- The game crashed on opening the tab, when the loot filter's sample label was drawn: its layout was made while the game
+  ran, the game refused it, and then took the controls around it away. No layout is made at run time any more: the label's
+  colours are in the tab's own layout, which has those of the usual filters, and the nearest one is shown for any other.
+
+## [0.21.0] - 2026-12-23
+
+### Added
+- **Loot filter** in the tab: pick a currency, scarab, card or unique and see what the filter you use does with it: shown or
+  hidden, by which line of the file, and its label in the filter's colours with its size, sound, beam and map icon. It is
+  worked out from the filter for a usual drop, so it works for items you never had; what else can change it (stack size,
+  area level) is named.
+- **Show**, **Hide** and **Reset** there put a rule of your own for the item into the filter, or take it out, and reload the
+  filter. The rules are in a marked block at the top of the file, and nothing else in it is touched. The first one in a
+  filter takes a second click and keeps a copy of the file beside it (`.vaalforged-backup`). If the game cannot load the
+  changed filter, the file goes back to what it was. A filter followed online can be looked at, not changed.
+- It needs LECE and this version on the server, but neither free mode nor the `/item` command: the filter is your own.
+
 ## [0.20.0] - 2026-12-23
 
 ### Added

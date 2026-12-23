@@ -125,7 +125,7 @@ public sealed class VaalforgedDropMod : IMod
         GameEvents.Drops.Add(id, OnKill);
         GameEvents.ChestDrops.Add(id, OnChest);
         GameEvents.GroundItemPreparing.Add(id, OnGround);
-        var bridge = new DropBridge(TabState, TabSave, TabMode, TabPreset, ToggleItem, mod.Log);
+        var bridge = new DropBridge(TabState, TabSave, TabMode, TabPreset, ToggleItem, TabFilter, mod.Log);
         GameEvents.Packet(InstanceRulesets.ActionId).Add(id, bridge.HandleAsync);
         GameEvents.Command(id, "vaalforgeddrop", "/vaalforgeddrop (the currency shares Vaalforged Drop uses)", async (player, _) =>
         {
@@ -268,6 +268,32 @@ public sealed class VaalforgedDropMod : IMod
         {
             _mod.Log($"the hotkey failed: {ex.Message}");
             return No("The server could not do that; see its log.");
+        }
+    }
+
+    /// <summary>What a loot filter goes by for a row of the tab.</summary>
+    DropFilterAnswer TabFilter(Player player, DropFilterRequest request)
+    {
+        string group = request.Group ?? "", key = request.Key ?? "";
+        DropFilterAnswer Answer(IEnumerable<ItemCatalog.BaseType> types, bool unique, List<string>? others = null) => new(request.Id, group, key,
+            [.. types.Select(t => new FilterItem(t.Name, LootFilter.ClassNames.GetValueOrDefault(t.Class, ""), t.DropLevel, t.Width, t.Height, t.MaxStack > 1, unique))],
+            [.. others ?? []]);
+        try
+        {
+            // Only what the tab lists is looked up.
+            if (Defaults()[group] is not JsonObject listed || !listed.ContainsKey(key))
+                return Answer([], false);
+            if (group == UniqueSorts.Items)
+            {
+                var (bases, others) = Uniques(player).BasesOf(key);
+                return Answer(bases, true, others);
+            }
+            return Answer(DropSettings.PlaceOf(Defaults(), key, false) is not null && Find(key) is { } type ? [type] : [], false);
+        }
+        catch (Exception ex)
+        {
+            _mod.Log($"an item could not be looked up for the loot filter: {ex.Message}");
+            return Answer([], false);
         }
     }
 

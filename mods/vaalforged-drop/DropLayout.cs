@@ -23,6 +23,33 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     /// <summary>A name's room in "What this gives", left of its chance and odds.</summary>
     public float GivesNameWidth => DetailWidth - 2 * Inset - (DetailWidth > 800f ? 348f : 324f);
     float ValuesLeft => RowWidth - Columns.Chance - Columns.Default - Columns.Odds;
+    /// <summary>The filter's part of the detail panel: its sample label, and the room its title takes left of the filter's name.</summary>
+    public const int SampleTop = 398, SampleHeight = 46;
+    public float FilterCaptionWidth => 170f;
+
+    /// <summary>The backgrounds and the borders the sample label can have (filter_fill_i, filter_edge_i), as the usual loot
+    /// filters use them, and some in between. They are all in the layout, as no control changes its background while shown.</summary>
+    public static readonly int[] SampleFills = [
+        0x141400, 0xFFFFFF, 0x2F004A, 0xF05A23, 0x101001, 0xAF6025, 0x460014, 0x004B1E, 0x640064, 0xF99619, 0xF06400, 0xD2B287, 0x070505, 0xD59F00,
+        0x212121, 0x78C8A0, 0x19644B, 0x220043, 0xB400FF, 0xC8C8C8, 0x6B6A01, 0x06003C, 0x28001E, 0x350D0D, 0xEBDCF5, 0x053804, 0x3282A5, 0x001428,
+        0x146EDC, 0x421868, 0x7D4B01, 0x542424, 0x411450, 0xEBEBEB, 0x9B8A8A, 0x278DC0, 0x370000, 0xC80000, 0xA571D9, 0x050828, 0x965A46, 0x00DCF0,
+        0x0014B4, 0x252453, 0x1E0505, 0x5D3861, 0x00280A, 0x826E6E, 0x000080, 0x0000FF, 0x008000, 0x008080, 0x0080FF, 0x00FF00, 0x00FF80, 0x800000,
+        0x800080, 0x8000FF, 0x8080FF, 0x80FF00, 0x80FF80, 0x80FFFF, 0xFF0000, 0xFF0080, 0xFF00FF, 0xFF8080, 0xFF80FF, 0xFFFF00, 0xFFFF80],
+        SampleEdges = [
+        0x000000, 0x00F0BE, 0xFFFFFF, 0xF00000, 0xFF00FF, 0xF06400, 0xFF0000, 0xAF6025, 0x070505, 0xFF5555, 0x780000, 0x000078, 0xCA4444, 0x64007A,
+        0x911EDC, 0x78C8A0, 0x4AE63A, 0x640064, 0xDC3200, 0x14F0F0, 0x32C87D, 0x009600, 0x3E3D3D, 0xB4B4B4, 0xC878FF, 0xB4B400, 0x963232, 0xBEB287,
+        0x9600FF, 0x710000, 0x004BFA, 0x32C832, 0x278DC0, 0xFFB400, 0xFFB287, 0xDCDC00, 0xC8C8C8, 0xAE6801, 0x0000FF, 0x008CF0, 0x1E3264, 0x1EBEBE,
+        0xD214D2, 0xC8C800, 0xB400FF, 0x3C64C8, 0x64321E, 0xEBC86E, 0xDC3C3C, 0xAA9E82, 0x820FFF, 0x737373, 0x323296, 0xC8643C, 0x939201, 0x007878,
+        0x963296, 0xA571D9, 0x288282, 0x02AB88, 0x00FF00, 0x00FF80, 0x8080FF, 0x80FF00, 0x80FF80, 0x80FFFF, 0xFF0080, 0xFF8080, 0xFF80FF, 0xFFFF00,
+        0xFFFF80];
+
+    /// <summary>The colour of a list nearest to one of a filter, seen on the dark panel.</summary>
+    public static int Nearest(int[] colours, (int R, int G, int B, int A) wanted)
+    {
+        double part = wanted.A / 255.0, r = wanted.R * part + 7 * (1 - part), g = wanted.G * part + 5 * (1 - part), b = wanted.B * part + 5 * (1 - part);
+        double Far(int c) => Math.Pow((c >> 16) - r, 2) + Math.Pow((c >> 8 & 255) - g, 2) + Math.Pow((c & 255) - b, 2);
+        return Enumerable.Range(0, colours.Length).MinBy(i => Far(colours[i]));
+    }
     public float NameLeft => Near;
     public float NameWidth => ValuesLeft - 12f;
     public float NameLeftOf(RowKind kind) => kind switch { RowKind.Type => Far, RowKind.Child => Nested, _ => Near };

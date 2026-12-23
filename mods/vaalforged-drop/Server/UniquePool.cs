@@ -102,6 +102,17 @@ internal sealed class UniquePool
         return null;
     }
 
+    /// <summary>The bases a unique comes on, and the other uniques of those bases.</summary>
+    public (List<ItemCatalog.BaseType> Bases, List<string> Others) BasesOf(string name)
+    {
+        string key = UniqueCatalog.NameKey(name);
+        bool Is(UniqueCatalog.Definition d) => UniqueCatalog.NameKey(d.Name).Equals(key, StringComparison.OrdinalIgnoreCase);
+        var bases = _catalog.All.Where(Is).Select(d => _items.Find(d.BaseTypeId)).OfType<ItemCatalog.BaseType>().DistinctBy(t => t.Name).ToList();
+        var names = bases.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        return (bases, [.. _catalog.All.Where(d => !Is(d) && _items.Find(d.BaseTypeId) is { } type && names.Contains(type.Name))
+            .Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)]);
+    }
+
     string TypeOf(UniqueCatalog.Definition d) => UniqueSorts.TypeOfClass(_items.Find(d.BaseTypeId)!.Class) ?? "";
 
     // Bases only uniques have: the server drops those too (ItemDrops.BuildUniqueIndex).

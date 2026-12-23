@@ -29,6 +29,7 @@ a **Vaalforged Drop** tab where you can customize the drops yourself:
 - **Every scarab and card by name**: scarabs grouped by type (Ritual, Ultimatum, Breach...) and cards by tier, each with a weight of its own.
 - **Search** every category at once, and **hide** what you have turned off.
 - **Alt+V** on an item in your inventory or stash turns its drop off, and on again.
+- **Loot filter**: see how your filter shows an item, and **Show** or **Hide** it from the tab.
 - **Sort** every list by chance, and **Reset** everything to the defaults.
 
 | | Vaalforged Drop alone | + All The Commands |

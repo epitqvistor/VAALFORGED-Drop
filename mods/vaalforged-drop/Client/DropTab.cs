@@ -95,6 +95,7 @@ internal sealed partial class DropTab(IClientContext context)
         _editor.Seek("", _rows.Count); // the box of a new window is empty
         _text = AtcTabs.TextBoxes();
         BuildPresets(l);
+        BuildFilter(l);
         _pager = WirePager("page", _pageSlots, p => _editor.GoTo(p, _rows.Count), by => _editor.Turn(by, _rows.Count));
         if (_gives.Count > 0)
             _givesPager = WirePager("gives_page", _givesSlots, p => _givesPage = p, by => _givesPage += by);
@@ -161,6 +162,7 @@ internal sealed partial class DropTab(IClientContext context)
         _gives.Clear();
         _pager = _givesPager = null;
         ClosedPresets();
+        ClosedFilter();
     }
 
     readonly DropParts.Joiner _parts = new();
@@ -295,6 +297,7 @@ internal sealed partial class DropTab(IClientContext context)
         for (int i = 0; i < _rows.Count; i++) ShowRow(_rows[i], _editor.Row(i, _rows.Count), i % 2 == 1);
         ShowPager(_pager, _pageSlots, _editor.Page, _editor.Pages(Math.Max(1, _rows.Count)), _sizes.ListWidth, _sizes.PanelHeight, _editor.CanTurnBack);
         ShowSelected(group);
+        ShowFilter();
         ShowGives();
         ShowPresets();
 
@@ -611,6 +614,7 @@ internal sealed partial class DropTab(IClientContext context)
             if (_saving is null && !_loading) Say("", TextMuted);
             if (name != "reset_all") _resetArmed = false;
             if (name != "pick") _picking = false;
+            if (!name.StartsWith("filter_", StringComparison.Ordinal)) _filterArmed = "";
             else _presetsOpen = false;
             // Each click asks and answers anew; only the button that asked keeps what it asked for.
             if (!name.StartsWith("preset_", StringComparison.Ordinal)) _presetArmed = "";
