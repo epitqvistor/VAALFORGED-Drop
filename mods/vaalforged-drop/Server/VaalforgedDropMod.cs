@@ -125,7 +125,7 @@ public sealed class VaalforgedDropMod : IMod
         GameEvents.Drops.Add(id, OnKill);
         GameEvents.ChestDrops.Add(id, OnChest);
         GameEvents.GroundItemPreparing.Add(id, OnGround);
-        var bridge = new DropBridge(TabState, TabSave, TabMode, TabPreset, mod.Log);
+        var bridge = new DropBridge(TabState, TabSave, TabMode, TabPreset, ToggleItem, mod.Log);
         GameEvents.Packet(InstanceRulesets.ActionId).Add(id, bridge.HandleAsync);
         GameEvents.Command(id, "vaalforgeddrop", "/vaalforgeddrop (the currency shares Vaalforged Drop uses)", async (player, _) =>
         {
@@ -233,6 +233,54 @@ public sealed class VaalforgedDropMod : IMod
             _mod.Log($"saving from the tab failed: {ex.Message}");
             return new(request.Id, false, "The server could not save the changes; see its log.");
         }
+    }
+
+    /// <summary>The hotkey: the item under the mouse or on the cursor never drops, or, when it is off, drops again.</summary>
+    DropItemAnswer ToggleItem(Player player, DropItemRequest request)
+    {
+        DropItemAnswer No(string why) => new(request.Id, false, why);
+        try
+        {
+            if (Refusal(player) is { } refusal) return No(refusal);
+            var item = ItemOf(player, request);
+            // Without the item (a tab the server does not show us) its base is enough, unless it is a unique.
+            if ((item is null ? Program.Items.ById(request.Path) : Program.Items.ByHash(item.TypeHash)) is not { } type)
+                return No("The server does not know this item.");
+            bool unique = item?.Rarity == ItemRarity.Unique;
+            if (unique && !item!.Identified) return No("Identify it first.");
+            string? name = unique ? Uniques(player).ListedNameOf(item!) : type.Name;
+            lock (_saving)
+            {
+                if (!_choices.FreeMode) return No("Switch Preset to Free in the Vaalforged Drop tab first.");
+                var values = Values();
+                if (name is null || DropSettings.PlaceOf(values, name, unique) is not var (group, key) || !unique && Find(key)?.Id != type.Id)
+                    return No($"{name ?? type.Name} has no drop chance of its own in Vaalforged Drop.");
+                var change = DropSettings.Toggled(values, Defaults(), group, key);
+                if (values[group]![key]!.GetValue<double>() == change.Value) return No($"{name} is off by default. Give it a chance in the tab.");
+                if (DropSettings.Apply(values, [change]) is { } wrong) return No(wrong);
+                var saved = values.Deserialize<Choices>(Json)!;
+                _mod.SaveSettings(saved); // reloads the mod a moment later
+                _choices = saved;
+                return new(request.Id, true, change.Value > 0 ? $"{name} drops again, at its default chance." : $"{name} never drops now.", change);
+            }
+        }
+        catch (Exception ex)
+        {
+            _mod.Log($"the hotkey failed: {ex.Message}");
+            return No("The server could not do that; see its log.");
+        }
+    }
+
+    /// <summary>The player's item the client means: the one on the cursor, or one in an inventory or an open stash.</summary>
+    static Item? ItemOf(Player player, DropItemRequest request)
+    {
+        var items = Game.ItemsOf(player);
+        if (request.Held) return Same(items.Items(PlayerInventories.Cursor).FirstOrDefault()?.Item);
+        if (Same(Game.Locate(items, Game.PersonalStashOf(player), request.InventoryId, request.ItemId).Item?.Item) is { } own) return own;
+        return player.GuildStashOpen && !player.Character.Ssf
+            ? Same(Game.Locate(items, Game.GuildStashOf(player), request.InventoryId, request.ItemId).Item?.Item) : null;
+
+        Item? Same(Item? found) => found is not null && Program.Items.ByHash(found.TypeHash)?.Id == request.Path ? found : null;
     }
 
     DropPresetAnswer TabPreset(Player player, DropPresetRequest request)

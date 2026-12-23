@@ -35,7 +35,7 @@ public class DropLayoutTests
     {
         string[] ids = Ids(kind);
         string[] wanted = ["pick_button", "pick_value", "pick_dot", "pick_count", "pick_popup", "list_title", "list_hint", "item_title", "help",
-            "item_caption", "item_value", "item_line", "number_box", "number_box_edge", "number_hint", "status_value", "row_0_button", "row_0_name",
+            "item_caption", "item_value", "item_line", "search_box", "search_box_edge", "search_hint", "search_clear_button", "hide_off_button", "hide_off_label", "number_box", "number_box_edge", "number_hint", "status_value", "row_0_button", "row_0_name",
             "row_0_note", "row_0_line", "row_0_closed", "row_0_open", "row_0_up_own", "row_0_down_own", "row_0_up", "row_0_down",
             "row_0_rule_1", "row_0_rule_2", "row_0_chance", "row_0_default", "row_0_odds", "page_prev_button", "page_next_button",
             "page_0_button", "page_0_label", "page_0_highlight", "mode_default_button", "mode_free_highlight",
@@ -260,6 +260,8 @@ public class DropLayoutTests
         }
         Fits("row_0_chance", chance, 24f); // the arrow
         Fits("row_0_default", chance);
+        Fits("hide_off_label", "Show disabled (456)");
+        Fits("search_hint", "Search needs All The Commands 2.5");
         Fits("row_0_odds", odds);
         Fits("gives_0_chance", chance);
         Fits("gives_0_odds", odds, 12f); // a gap between the two

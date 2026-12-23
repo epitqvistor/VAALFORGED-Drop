@@ -72,6 +72,15 @@ public sealed record DropSaveRequest(int Id, DropChange[] Changes);
 
 public sealed record DropSaveResult(int Id, bool Success, string Message);
 
+/// <summary>Client to server (the hotkey): this item never drops, or drops again. The server looks the item up itself, as
+/// the client does not know a unique's name.</summary>
+/// <param name="Held">It is on the cursor; otherwise in <paramref name="InventoryId"/>, under the mouse.</param>
+/// <param name="Path">Its base item's metadata path.</param>
+public sealed record DropItemRequest(int Id, bool Held, uint InventoryId, uint ItemId, string Path);
+
+/// <summary>Server to client: what became of it, and the value it has now.</summary>
+public sealed record DropItemAnswer(int Id, bool Success, string Message, DropChange? Change = null);
+
 /// <summary>Client to server: what to do with the players' presets.</summary>
 /// <param name="Action">One of <see cref="PresetAction"/>.</param>
 /// <param name="Changes">For Save: the changes not saved yet, which go into the preset on top of the server's chances.</param>

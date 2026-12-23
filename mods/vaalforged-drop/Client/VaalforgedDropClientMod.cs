@@ -1,4 +1,5 @@
 using LocalExile.Client.Sdk;
+using LocalExile.Client.Sdk.Engine;
 
 namespace Vaalytics.Mods.VaalforgedDrop.Client;
 
@@ -10,6 +11,11 @@ public sealed class VaalforgedDropClientMod : IClientMod
     DropTab? _tab;
     readonly List<IDisposable> _subscriptions = [];
 
+    const int NumPad5 = 0x65;
+    /// <summary>The last item sent, and whether its answer is still awaited.</summary>
+    int _itemId;
+    bool _asking;
+
     public void Load(IClientContext context)
     {
         _context = context;
@@ -17,6 +23,13 @@ public sealed class VaalforgedDropClientMod : IClientMod
         _subscriptions.Add(context.Net.On<DropState>(m => OnGameThread(() => _tab?.OnState(m)), nameof(DropState)));
         _subscriptions.Add(context.Net.On<DropSaveResult>(m => OnGameThread(() => _tab?.OnSaved(m)), nameof(DropSaveResult)));
         _subscriptions.Add(context.Net.On<DropPresetAnswer>(m => OnGameThread(() => _tab?.OnPreset(m)), nameof(DropPresetAnswer)));
+        _subscriptions.Add(context.Net.On<DropItemAnswer>(m => OnGameThread(() => OnItem(m)), nameof(DropItemAnswer)));
+        try
+        {
+            _subscriptions.Add(context.Game.Input.Keybinds.Register("vaalforged-drop.toggle_item", "Vaalforged Drop: item never drops / drops again",
+                KeyChord.FromKey(NumPad5), ToggleItem));
+        }
+        catch (Exception ex) { context.Logger.Warn($"Vaalforged Drop: no hotkey: {ex.Message}"); } // the tab does without it
         if (!AtcTabs.Register(DropProtocol.ModId, ("Vaalforged Drop", tab.Build, tab.Shown, tab.Frame, tab.Closed)))
             context.Logger.Warn("Vaalforged Drop: All The Commands' tab registry has an unexpected shape; no tab.");
     }
@@ -35,6 +48,46 @@ public sealed class VaalforgedDropClientMod : IClientMod
         _tab = null;
         _context = null;
     }
+
+    /// <summary>The hotkey: turns the item on the cursor, or else under the mouse, off or on.</summary>
+    void ToggleItem()
+    {
+        if (_context is not { } context) return;
+        try
+        {
+            DropItemRequest request;
+            if (context.Game.Hover.RefreshCursorItem() is { Mode: CursorMode.HoldingItem } held)
+                request = new(_itemId + 1, true, held.SourceInventoryId, held.ItemId, held.MetadataPath);
+            else if (context.Game.Hover.RefreshHoveredItem() is { ItemId: not 0 } hovered)
+                request = new(_itemId + 1, false, hovered.InventoryId, hovered.ItemId, hovered.MetadataPath);
+            else return;
+            if (_asking) return; // one at a time: a key held down does not turn it on and off
+            int id = _itemId = request.Id;
+            _asking = true;
+            context.Net.Send(request, nameof(DropItemRequest));
+            _ = Task.Delay(TimeSpan.FromSeconds(5)).ContinueWith(_ => OnGameThread(() =>
+            {
+                if (!_asking || _itemId != id) return;
+                _asking = false;
+                Toast("The server did not answer. Is this version of Vaalforged Drop on it?", ToastSeverity.Error);
+            }), TaskScheduler.Default);
+        }
+        catch (Exception ex)
+        {
+            _asking = false;
+            context.Logger.Warn($"Vaalforged Drop: the hotkey failed: {ex.Message}");
+        }
+    }
+
+    void OnItem(DropItemAnswer answer)
+    {
+        if (answer.Id != _itemId) return;
+        _asking = false;
+        Toast(answer.Message, answer.Success ? ToastSeverity.Success : ToastSeverity.Warning);
+        if (answer.Change is { } change) _tab?.OnItem(change);
+    }
+
+    void Toast(string text, ToastSeverity severity) => _context?.Game.Toasts.Show("Vaalforged Drop", text, severity);
 
     void OnGameThread(Action action)
     {
