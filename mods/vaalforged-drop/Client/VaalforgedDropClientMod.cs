@@ -23,6 +23,8 @@ public sealed class VaalforgedDropClientMod : IClientMod
         _subscriptions.Add(context.Net.On<DropSaveResult>(m => OnGameThread(() => _tab?.OnSaved(m)), nameof(DropSaveResult)));
         _subscriptions.Add(context.Net.On<DropPresetAnswer>(m => OnGameThread(() => _tab?.OnPreset(m)), nameof(DropPresetAnswer)));
         _subscriptions.Add(context.Net.On<DropItemAnswer>(m => OnGameThread(() => OnItem(m)), nameof(DropItemAnswer)));
+        _subscriptions.Add(context.Net.On<DropFilterAnswer>(m => OnGameThread(() => _tab?.OnKind(m)), nameof(DropFilterAnswer)));
+        context.Game.ItemFilter.FilterReloaded += OnFilterLoaded;
         try
         {
             _subscriptions.Add(context.Game.Input.Keybinds.Register("vaalforged-drop.toggle_item", "Vaalforged Drop: item never drops / drops again",
@@ -43,6 +45,9 @@ public sealed class VaalforgedDropClientMod : IClientMod
             catch { }
         }
         _subscriptions.Clear();
+        if (_context is { } context)
+            try { context.Game.ItemFilter.FilterReloaded -= OnFilterLoaded; }
+            catch { }
         _tab?.Closed();
         _tab = null;
         _context = null;
@@ -77,6 +82,8 @@ public sealed class VaalforgedDropClientMod : IClientMod
             context.Logger.Warn($"Vaalforged Drop: the hotkey failed: {ex.Message}");
         }
     }
+
+    void OnFilterLoaded(ItemFilterReloadedEventArgs loaded) => OnGameThread(() => _tab?.OnFilterLoaded(loaded));
 
     void OnItem(DropItemAnswer answer)
     {

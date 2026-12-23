@@ -81,6 +81,13 @@ public sealed record DropItemRequest(int Id, bool Held, uint InventoryId, uint I
 /// <summary>Server to client: what became of it, and the value it has now.</summary>
 public sealed record DropItemAnswer(int Id, bool Success, string Message, DropChange? Change = null);
 
+/// <summary>Client to server: what a loot filter goes by for this row, which the client does not know from its name.</summary>
+public sealed record DropFilterRequest(int Id, string Group, string Key);
+
+/// <summary>Server to client: the row's item, a unique once for each base it has; none for a row that is no item.</summary>
+/// <param name="Others">For a unique: the other uniques of its bases, which a filter cannot tell from it.</param>
+public sealed record DropFilterAnswer(int Id, string Group, string Key, FilterItem[] Items, string[] Others);
+
 /// <summary>Client to server: what to do with the players' presets.</summary>
 /// <param name="Action">One of <see cref="PresetAction"/>.</param>
 /// <param name="Changes">For Save: the changes not saved yet, which go into the preset on top of the server's chances.</param>

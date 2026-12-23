@@ -69,6 +69,22 @@ again on an item that is off, it goes back to its default chance, not to one you
 and needs free mode and the `/item` chat command. It covers currency, scarabs, cards and uniques with a chance of their own in the
 tab, but not items on the ground. The key can be changed in the game's options, under Input. It needs LECE, not All The Commands.
 
+### Loot filter
+
+With an item picked, the panel on the right shows what the loot filter you use does with it: shown or hidden, by which line,
+and the label's look. That is for a usual drop: a single one, in a level 83 area, a unique unidentified. If a stack or another area
+can change it, the panel says so.
+
+**Show** and **Hide** add your own rule for the item, and **Reset** takes it out again. Show keeps the look the filter has
+for the item, at size 38 or more, and the same one for every stack size. The game reloads the filter at once.
+
+- **What is written:** only the lines between `# >>> vaalforged-drop` and `# <<< vaalforged-drop <<<` at the top of the
+  `.filter` file in use. The first rule in a file asks for a second click and first copies the file to
+  `<name>.filter.vaalforged-backup` in the same folder.
+- **Uniques:** a filter knows only the base, so a rule for a unique counts for every unique of that base; the panel names them.
+- **Online filters** are downloaded anew by the game, so they cannot be changed. Save a copy as a file and use that.
+- If the filter is replaced by a newer version, your rules are gone with the old file.
+
 ### Player presets
 
 **Player presets** saves your chances under a name, so others can play with them: an easy mode, a hard one, anything. In free

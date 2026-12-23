@@ -43,7 +43,9 @@ public class DropLayoutTests
             "preset_0_row", "preset_0_name", "preset_0_author", "preset_0_changes", "preset_0_load_button", "preset_0_delete_button",
             "preset_0_delete_label", "presets_page_prev_button", "presets_page_0_button",
             .. new[] { "sort_chance", "sort_default", "sort_odds", "div10", "div2", "minus", "plus", "mul2", "mul10", "paste",
-                "zero", "default", "undo", "reset_all", "save" }.Select(n => n + "_button")];
+                "zero", "default", "undo", "reset_all", "save" }.Select(n => n + "_button"),
+            "filter_caption", "filter_name", "filter_sample", "filter_plain", "filter_state", "filter_look", "filter_note",
+            "filter_show_button", "filter_hide_button", "filter_reset_button"];
         Assert.Empty(wanted.Except(ids));
         Assert.Equal(ids.Length, ids.Distinct().Count());
     }
@@ -113,6 +115,9 @@ public class DropLayoutTests
         Assert.Equal([l.PickWidth, DropLayout.PickHeight], Of("pick_button", "size"));
         Assert.Equal(l.PanelHeight, Of("detail_panel", "size")[1]);
         Assert.Equal([DropLayout.PagerEach(l.ListWidth), DropLayout.PagerHeight], Of("page_0_button", "size"));
+        Assert.Equal([DropLayout.Inset, DropLayout.SampleTop], Of("filter_sample", "location"));
+        Assert.Equal([l.DetailWidth - 2 * DropLayout.Inset, DropLayout.SampleHeight], Of("filter_sample", "size"));
+        Assert.Equal(l.FilterCaptionWidth, Of("filter_caption", "size")[0]);
         // The Small layout has no room for "What this gives".
         if (kind != "Small") Assert.Equal(DropLayout.PagerEach(l.DetailWidth), Of("gives_page_prev_button", "size")[0]);
         Assert.Equal([l.PresetsWidth, l.PresetsHeight], Of("presets_popup", "size"));

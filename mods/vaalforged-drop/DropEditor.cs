@@ -133,7 +133,7 @@ public sealed class DropEditor
     public string HideText => HideOff ? $"Show disabled ({OffCount})" : "Hide disabled";
 
     /// <summary>An item: not a tier, a map chance or another setting, which stay where they are.</summary>
-    static bool IsItem(DropEntry e) => e.Group is "currency" or "tainted" or "chisels" or "astrolabes" or "embers" or "ichors" or "bosses"
+    public static bool IsItem(DropEntry e) => e.Group is "currency" or "tainted" or "chisels" or "astrolabes" or "embers" or "ichors" or "bosses"
         or ScarabWeights or CardWeights or UniqueSorts.Items;
 
     /// <summary>It never drops: by its own value, or because its tier or type is off.</summary>

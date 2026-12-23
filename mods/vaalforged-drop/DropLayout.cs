@@ -23,6 +23,9 @@ public sealed record DropLayout(float TabWidth, float TabHeight, float DetailWid
     /// <summary>A name's room in "What this gives", left of its chance and odds.</summary>
     public float GivesNameWidth => DetailWidth - 2 * Inset - (DetailWidth > 800f ? 348f : 324f);
     float ValuesLeft => RowWidth - Columns.Chance - Columns.Default - Columns.Odds;
+    /// <summary>The filter's part of the detail panel: its sample label, and the room its title takes left of the filter's name.</summary>
+    public const int SampleTop = 398, SampleHeight = 46;
+    public float FilterCaptionWidth => 170f;
     public float NameLeft => Near;
     public float NameWidth => ValuesLeft - 12f;
     public float NameLeftOf(RowKind kind) => kind switch { RowKind.Type => Far, RowKind.Child => Nested, _ => Near };

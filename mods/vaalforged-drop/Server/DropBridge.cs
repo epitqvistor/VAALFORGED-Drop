@@ -7,7 +7,7 @@ namespace Vaalytics.Mods.VaalforgedDrop;
 /// <summary>The server end of the tab's channel. Every other channel's messages are left to their mods.</summary>
 internal sealed class DropBridge(Func<Player, DropStateRequest, DropState> onState, Func<Player, DropSaveRequest, DropSaveResult> onSave,
     Func<Player, DropModeRequest, DropState> onMode, Func<Player, DropPresetRequest, DropPresetAnswer> onPreset,
-    Func<Player, DropItemRequest, DropItemAnswer> onItem, Action<string> onError)
+    Func<Player, DropItemRequest, DropItemAnswer> onItem, Func<Player, DropFilterRequest, DropFilterAnswer> onFilter, Action<string> onError)
 {
     readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     long _sequence;
@@ -32,6 +32,8 @@ internal sealed class DropBridge(Func<Player, DropStateRequest, DropState> onSta
                 await SendAsync(player, nameof(DropPresetAnswer), onPreset(player, preset)).ConfigureAwait(false);
             else if (type == nameof(DropItemRequest) && JsonSerializer.Deserialize<DropItemRequest>(json, Json) is { } item)
                 await SendAsync(player, nameof(DropItemAnswer), onItem(player, item)).ConfigureAwait(false);
+            else if (type == nameof(DropFilterRequest) && JsonSerializer.Deserialize<DropFilterRequest>(json, Json) is { } filter)
+                await SendAsync(player, nameof(DropFilterAnswer), onFilter(player, filter)).ConfigureAwait(false);
         }
         catch (JsonException) { /* a damaged request: the tab reports that no answer came */ }
         return true;
