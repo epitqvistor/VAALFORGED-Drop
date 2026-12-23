@@ -64,7 +64,7 @@ what never drops; the search finds it still.
 
 ### Hotkey
 
-**Num 5** (with Num Lock on) turns an item off without the tab: point at it in your inventory or stash, or hold it on the cursor. Pressed
+**Alt+V** turns an item off without the tab: point at it in your inventory or stash, or hold it on the cursor. Pressed
 again on an item that is off, it goes back to its default chance, not to one you had set. It saves at once, for everyone on the server,
 and needs free mode and the `/item` chat command. It covers currency, scarabs, cards and uniques with a chance of their own in the
 tab, but not items on the ground. The key can be changed in the game's options, under Input. It needs LECE, not All The Commands.

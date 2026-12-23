@@ -11,7 +11,6 @@ public sealed class VaalforgedDropClientMod : IClientMod
     DropTab? _tab;
     readonly List<IDisposable> _subscriptions = [];
 
-    const int NumPad5 = 0x65;
     /// <summary>The last item sent, and whether its answer is still awaited.</summary>
     int _itemId;
     bool _asking;
@@ -27,7 +26,7 @@ public sealed class VaalforgedDropClientMod : IClientMod
         try
         {
             _subscriptions.Add(context.Game.Input.Keybinds.Register("vaalforged-drop.toggle_item", "Vaalforged Drop: item never drops / drops again",
-                KeyChord.FromKey(NumPad5), ToggleItem));
+                KeyChord.FromKey('V', KeyModifiers.Alt), ToggleItem, suppressGameInput: true)); // the game has nothing on V, and every keyboard has it
         }
         catch (Exception ex) { context.Logger.Warn($"Vaalforged Drop: no hotkey: {ex.Message}"); } // the tab does without it
         if (!AtcTabs.Register(DropProtocol.ModId, ("Vaalforged Drop", tab.Build, tab.Shown, tab.Frame, tab.Closed)))

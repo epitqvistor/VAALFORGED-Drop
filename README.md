@@ -28,7 +28,7 @@ a **Vaalforged Drop** tab where you can customize the drops yourself:
 - **16 categories**, from currency, scarabs, divination cards and maps to uniques, quality and overall quantity.
 - **Every scarab and card by name**: scarabs grouped by type (Ritual, Ultimatum, Breach...) and cards by tier, each with a weight of its own.
 - **Search** every category at once, and **hide** what you have turned off.
-- **Num 5** on an item in your inventory or stash turns its drop off, and on again.
+- **Alt+V** on an item in your inventory or stash turns its drop off, and on again.
 - **Sort** every list by chance, and **Reset** everything to the defaults.
 
 | | Vaalforged Drop alone | + All The Commands |
