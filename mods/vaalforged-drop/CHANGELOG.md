@@ -1,5 +1,13 @@
 # Changelog — Vaalforged Drop
 
+## [0.19.5] - 2026-12-23
+
+### Fixed
+- Changing one divination card changed the others: a card set to **Never drop** gave its chance to the rest of its tier, and
+  a tier turned off gave its to the other tiers. Now each card and each card tier stands alone, as the uniques do: less of
+  one means fewer cards, more of one means more cards, and the others keep their chance. The defaults drop as before, and
+  the tab's Chance and Odds show the same. A preset or settings with changed cards gives other amounts than before.
+
 ## [0.19.4] - 2026-12-20
 
 ### Changed

@@ -258,7 +258,7 @@ internal sealed partial class DropTab(IClientContext context)
         Put("list_hint", group.Id switch
         {
             "scarabs" => "Chance = how many of all scarab drops are this",
-            "cardTiers" or "cardWeights" => "Chance = how many of all card drops are this",
+            "cardTiers" or "cardWeights" => "Chance = how many of the usual card drops are this",
             UniqueSorts.Tiers => "Chance = how many of the usual unique drops are this",
             _ when group.Share => "Chance = how many of these drops are this",
             _ => group.Line1,

@@ -32,8 +32,8 @@ public sealed class DropEditor
         new("uniques", "Items", "Uniques", true, "How often uniques drop: all, a tier, a type or one.", "Changing one leaves the others as they are.", Fixed: true),
         new("quality", "Items", "Quality", false, "Weapons, armour and flasks that drop.", "The rest has no quality."),
         new("scarabs", "Endgame", "Scarabs", true, "A tier first, then a scarab of it by weight.", "Click a type to open its scarabs."),
-        new("cardTiers", "Cards", "Card tiers", true, "Which tier it is when a monster in a map", "drops a card. T0 is the chase cards."),
-        new("cardWeights", "Cards", "Cards", true, "Every card by its tier: open one to change", "a card's weight. It takes only from its tier.", 10000),
+        new("cardTiers", "Cards", "Card tiers", true, "How often each tier drops in maps. T0: chase cards.", "Changing one leaves the others as they are.", Fixed: true),
+        new("cardWeights", "Cards", "Cards", true, "Every card by its tier: open one to change.", "Changing one leaves the others as they are.", 10000, Fixed: true),
         new("quantity", "Global", "Quantity", false, "How much monsters drop. 100% is normal,", "200% is twice as much.", 1000),
     ];
 
@@ -91,6 +91,10 @@ public sealed class DropEditor
     Dictionary<string, List<DropEntry>> _byTier = [], _byType = [];
     Dictionary<(string Group, string Key), DropEntry> _rates = [];
     double _tierTotal;
+
+    // The defaults' totals: the card weights of each tier, and the card tiers.
+    Dictionary<string, double> _cardTotals = [];
+    double _cardShares;
 
     public int GroupIndex { get; private set; }
     public int Page { get; private set; }
@@ -234,6 +238,8 @@ public sealed class DropEditor
         _byTier = _uniques.GroupBy(e => e.Pool ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         _byType = _uniques.GroupBy(e => e.Type ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         _rates = entries.Where(e => e.Group is UniqueSorts.Tiers or UniqueSorts.Types).GroupBy(e => (e.Group, e.Key)).ToDictionary(g => g.Key, g => g.First());
+        _cardTotals = entries.Where(e => e.Group == CardWeights).GroupBy(e => e.Pool ?? "").ToDictionary(g => g.Key, g => g.Sum(e => e.Default), StringComparer.Ordinal);
+        _cardShares = entries.Where(e => e.Group == "cardTiers").Sum(e => e.Default);
         _tierTotal = _rates.Values.Where(e => e.Group == UniqueSorts.Tiers).Sum(e => e.Default);
         foreach (var key in _pending.Keys.ToList())
             if (entries.FirstOrDefault(e => (e.Group, e.Key) == key) is not { } e || e.Value == _pending[key]) _pending.Remove(key);
@@ -378,6 +384,7 @@ public sealed class DropEditor
     {
         if (ScarabChance(e) is { } chance) return chance <= 0 ? "never" : OneIn(1 / chance);
         if (IsHeader(e)) return "";
+        if (e.Group == "cardTiers") return Chance(e) is > 0 and var card ? OneIn(100 / card) : "never";
         if (UniqueChance(e, Value) is { } unique)
             return unique <= 0 ? "never" : e.Key != UniqueSorts.All ? OneIn(1 / unique)
                 : Math.Abs(unique - 1) < 0.0005 ? "as usual" : "x" + ChanceText(unique).TrimEnd('%');
@@ -391,7 +398,8 @@ public sealed class DropEditor
     static string OneIn(double n) => n < 1.005 ? "always" : "1 in " + n.ToString(n < 10 ? "0.#" : "N0", CultureInfo.InvariantCulture);
 
     /// <summary>The chance that a scarab or card that drops is this one (or, for a section, one of these): its tier's share
-    /// of the tiers times its share of its tier. Null for anything else.</summary>
+    /// of the tiers times its share of its tier. Cards are measured against the defaults' totals, as the uniques: each
+    /// stands alone, so one changed leaves the others as they are. Null for anything else.</summary>
     public double? ScarabChance(DropEntry e) => ScarabChance(e, Value);
 
     double? ScarabChance(DropEntry e, Func<DropEntry, double> value)
@@ -403,6 +411,8 @@ public sealed class DropEditor
                 : _entries.Where(x => x.Group == group && SectionOf(x) == e.Key[1..]).Sum(x => ScarabChance(x, value) ?? 0);
         }
         if (!IsWeight(e)) return null;
+        if (e.Group == CardWeights)
+            return CardTier(e.Pool, value) * (_cardTotals.GetValueOrDefault(e.Pool ?? "") is > 0 and var usual ? value(e) / usual : 0);
         var weights = _entries.Where(x => x.Group == e.Group && x.Pool == e.Pool).Sum(value);
         if (weights <= 0) return 0;
         var tiers = _entries.Where(x => x.Group == TiersOf(e.Group)).ToList();
@@ -411,6 +421,10 @@ public sealed class DropEditor
         double tier = e.Pool is null ? 1 : total <= 0 ? 0 : tiers.Where(t => t.Key == e.Pool).Sum(value) / total;
         return tier * value(e) / weights;
     }
+
+    /// <summary>A card tier's share of the usual card drops; 1 for cards without a tier (an older server).</summary>
+    double CardTier(string? tier, Func<DropEntry, double> value) =>
+        tier is null ? 1 : _cardShares <= 0 ? 0 : _entries.Where(x => x.Group == "cardTiers" && x.Key == tier).Sum(value) / _cardShares;
 
     /// <summary>How many of the usual unique drops are this unique, or of this tier or type, or any: the tier's share times
     /// the rates. Each stands alone, so one set rarer leaves fewer uniques and not more of the others. Null for what is
@@ -450,7 +464,11 @@ public sealed class DropEditor
         if (ScarabChance(e, value) is { } share) return share * 100;
         if (IsHeader(e)) return null;
         if (UniqueChance(e, value) is { } unique) return unique * 100;
-        if (e.Group is "scarabs" or "cardTiers")
+        // A card tier is what its cards are; without its cards (none reached the tab), what it is set to.
+        if (e.Group == "cardTiers")
+            return CardTier(e.Key, value) * 100 * (_cardTotals.GetValueOrDefault(e.Key) is > 0 and var usual
+                ? _entries.Where(x => x.Group == CardWeights && x.Pool == e.Key).Sum(value) / usual : 1);
+        if (e.Group == "scarabs")
         {
             double total = _entries.Where(x => x.Group == e.Group).Sum(value);
             return total <= 0 ? 0 : value(e) / total * 100;
@@ -510,7 +528,7 @@ public sealed class DropEditor
         UniqueSorts.Types when e.Key == UniqueSorts.All => "How many uniques drop in all. 100% is as usual, 0% is none.",
         UniqueSorts.Types => "How often they drop: 100% is as usual. Never drop turns them all off.",
         UniqueSorts.Items => $"{UniqueSorts.Short(e.Pool ?? "")} unique. 100% is as usual, 200% is twice as often, 0% is never.",
-        "cardTiers" => "Card tier. A tier is rolled first, then a card of that tier by weight.",
+        "cardTiers" => "How many of the usual cards are of this tier. The others stay.",
         _ => $"{group.Line1} {group.Line2}",
     };
 

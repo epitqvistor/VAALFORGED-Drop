@@ -297,6 +297,46 @@ public class ChanceTextTests
     public void ChanceText_ThreeSignificantDigits(double value, string shown) => Assert.Equal(shown, DropEditor.ChanceText(value));
 }
 
+/// <summary>Cards: each stands alone, measured against the defaults.</summary>
+public class CardChanceTests
+{
+    static DropEditor Editor()
+    {
+        var editor = new DropEditor();
+        editor.Load([new("cardTiers", "T0", "T0", 20, 20), new("cardTiers", "T5", "T5", 80, 80),
+            new(DropEditor.CardWeights, "Doctor", "The Doctor", 1, 1, "T0"), new(DropEditor.CardWeights, "Fiend", "The Fiend", 3, 3, "T0"),
+            new(DropEditor.CardWeights, "Rain", "Rain of Chaos", 30, 30, "T5"), new(DropEditor.CardWeights, "Off", "Off", 0, 0, "T5")]);
+        return editor;
+    }
+
+    static double[] Chances(DropEditor editor) => [.. editor.Entries.Select(e => Math.Round(editor.Chance(e)!.Value, 6))];
+    static void Set(DropEditor editor, string key, double value) => editor.Set(editor.Entries.First(e => e.Key == key), value);
+
+    [Fact]
+    public void AtTheDefaults_TheyAddUpToAll() => Assert.Equal([20, 80, 5, 15, 80, 0], Chances(Editor()));
+
+    [Fact]
+    public void ACardTurnedOffOrRaised_LeavesTheOthers()
+    {
+        var editor = Editor();
+        Set(editor, "Fiend", 0);
+        Assert.Equal([5, 80, 5, 0, 80, 0], Chances(editor));
+        Assert.Equal("never", editor.Odds(editor.Entries.First(e => e.Key == "Fiend")));
+        Assert.Equal("1 in 20", editor.Odds(editor.Entries.First(e => e.Key == "T0")));
+        Set(editor, "Fiend", 6);
+        Assert.Equal([35, 80, 5, 30, 80, 0], Chances(editor));
+        Assert.Equal((0, 1), (editor.Trend(editor.Entries.First(e => e.Key == "Doctor")), editor.Trend(editor.Entries.First(e => e.Key == "Fiend"))));
+    }
+
+    [Fact]
+    public void ATierTurnedOff_LeavesTheOthers()
+    {
+        var editor = Editor();
+        Set(editor, "T5", 0);
+        Assert.Equal([20, 0, 5, 15, 0, 0], Chances(editor));
+    }
+}
+
 /// <summary>Review fixes: sorting follows the Chance column; a header is never the selected row.</summary>
 public class DropEditorReviewTests
 {

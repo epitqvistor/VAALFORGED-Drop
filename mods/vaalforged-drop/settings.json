@@ -1240,7 +1240,7 @@
     "cardTiers": {
       "type": "map",
       "label": "Card tiers",
-      "description": "How rare each divination card tier is when a monster in a map drops a card: T0 the chase cards (from about 5 divine), T5 the cheapest (below 1 chaos). Which cards are in a tier is in world.db, vaalforged_card_tiers. The defaults are the cards' own shares, so a card's chance is its weight against all cards.",
+      "description": "How rare each divination card tier is when a monster in a map drops a card: T0 the chase cards (from about 5 divine), T5 the cheapest (below 1 chaos). Which cards are in a tier is in world.db, vaalforged_card_tiers. The defaults are the cards' own shares, so a card's chance is its weight against all cards. Changing one changes that tier alone: less of it means fewer cards, not more of the others.",
       "default": {
         "T0": 0.00966274,
         "T1": 0.05412659,
@@ -1259,7 +1259,7 @@
     "cardWeights": {
       "type": "map",
       "label": "Card weights",
-      "description": "How likely each divination card is within its tier, times 10000: the share of the card among all cards, from 3.18 to 3.29 Stacked Deck openings; boss cards from their price, disabled cards 0, the chase cards (T0, T1) ordered by price, so a dearer one is never more common; and no card rarer than a typical card of a more valuable tier. Raising one makes the others of its tier rarer.",
+      "description": "How likely each divination card is, times 10000: the share of the card among all cards, from 3.18 to 3.29 Stacked Deck openings; boss cards from their price, disabled cards 0, the chase cards (T0, T1) ordered by price, so a dearer one is never more common; and no card rarer than a typical card of a more valuable tier. Changing one changes that card alone: 0 is never, twice the default is twice as often, and the others stay as they are.",
       "default": {
         "A Chilling Wind": 1.74266,
         "A Dab of Ink": 3.770569,

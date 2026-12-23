@@ -99,10 +99,10 @@ public sealed class VaalforgedDropMod : IMod
         LoadItems(choices, defaults);
         LoadCommon(choices.Common);
         _scarabShares = choices.Scarabs;
-        _cardShares = choices.CardTiers;
+        (_cardShares, _cardSharesUsual) = (choices.CardTiers, defaults.CardTiers);
         // Shown times 100 and 10000, as the server's weights are small.
         _scarabWanted = Wanted(choices.ScarabWeights, 100);
-        _cardWanted = Wanted(choices.CardWeights, 10000);
+        (_cardWanted, _cardUsual) = (Wanted(choices.CardWeights, 10000), Wanted(defaults.CardWeights, 10000));
         foreach (var split in new[] { Resolve(choices.Tainted), Resolve(choices.Chisels), Resolve(choices.Astrolabes) })
             foreach (uint hash in split.Hashes) _ground[hash] = split;
         foreach (var (item, bosses, exclusive) in DropSources.Bosses)
@@ -298,8 +298,8 @@ public sealed class VaalforgedDropMod : IMod
             roll.AddTransform(drops => LogTier(roll, drops, scarabs, tier, "scarab"));
         // So are cards; in the campaign each area has its own few, which the tiers leave alone.
         if (maps && weights.Cards > 0 && Cards(roll.Player) is { } cards && Added(DropPoolCategory.DivinationCard).ToList() is var addedCards
-            && CardTiersHere(roll.Player, cards, roll.Monster.Level, Game.MapRunOf(roll.Player)!.Area.Tier, addedCards) is var here
-            && cards.Roll(weights, roll.Monster.Level, addedCards, Random.Shared, here.Contains) is { } cardTier)
+            && CardsHere(roll.Player, cards, roll.Monster.Level, Game.MapRunOf(roll.Player)!.Area.Tier, addedCards) is var here
+            && cards.RollAlone(weights, roll.Monster.Level, here, AddedWeights(DropPoolCategory.DivinationCard), Random.Shared) is { } cardTier)
             roll.AddTransform(drops => LogTier(roll, drops, cards, cardTier, "card"));
         roll.AddTransform(drops => OnKillDrops(roll, drops, maps, currency));
     }
@@ -413,7 +413,8 @@ public sealed class VaalforgedDropMod : IMod
 
     // ---- scarab and card tiers ----
 
-    Dictionary<string, double> _scarabShares = [], _cardShares = [], _scarabWanted = [], _cardWanted = [];
+    Dictionary<string, double> _scarabShares = [], _cardShares = [], _scarabWanted = [], _cardWanted = [],
+        _cardSharesUsual = [], _cardUsual = [];
     readonly Dictionary<(ItemDrops, string), (object Data, DropTiers? Tiers)> _tierTables = [];
 
     /// <summary>The settings' weights per item name, as world.db's tier table names them, and the scale they are shown at.</summary>
@@ -440,12 +441,13 @@ public sealed class VaalforgedDropMod : IMod
                     var rows = store.LoadRows(cards ? DropTiers.CardTable : DropTiers.ScarabTable, "item_id")
                         .Select(r => (Id: (string)r["item_id"]!, Name: (string)r["name"]!, Tier: (string)r["tier"]!)).ToList();
                     var names = rows.GroupBy(r => r.Name).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.Ordinal);
-                    var wanted = (cards ? _cardWanted : _scarabWanted).Where(w => names.ContainsKey(w.Key))
+                    Dictionary<string, double> ById(Dictionary<string, double> byName) => byName.Where(w => names.ContainsKey(w.Key))
                         .ToDictionary(w => names[w.Key], w => w.Value, StringComparer.Ordinal);
                     var active = cards ? ActiveCards(drops, data) : drops.ActiveScarabs
                         .Select(s => (s.Id, s.Name, s.DropLevel, Weight: drops.PublishedCategoryWeight("scarab", s.Id))).Where(s => s.Weight > 0);
                     tiers = new(cards ? DropTiers.CardNames : DropTiers.ScarabNames, active, rows.Select(r => (r.Id, r.Tier, r.Name)),
-                        cards ? _cardShares : _scarabShares, id => drops.PublishedCategoryWeight(category, id) > 0, wanted);
+                        cards ? _cardShares : _scarabShares, id => drops.PublishedCategoryWeight(category, id) > 0,
+                        ById(cards ? _cardWanted : _scarabWanted), cards ? _cardSharesUsual : null, cards ? ById(_cardUsual) : null);
                     if (tiers.Errors.Count == 0) _mod.Log($"{category} tiers: {tiers.Summary}.");
                     else
                     {
@@ -472,26 +474,32 @@ public sealed class VaalforgedDropMod : IMod
                 yield return (type.Id, type.Name, type.DropLevel, weight);
     }
 
-    readonly Dictionary<(DropTiers, string, int, int), HashSet<string>> _cardTiersHere = [];
+    readonly Dictionary<(DropTiers, string, int, int), HashSet<string>> _cardsHere = [];
 
-    /// <summary>The card tiers that have a card in this map at this level, as the server itself answers: it keeps most
-    /// cards to their own maps. Asked once per map, tier and level.</summary>
-    HashSet<string> CardTiersHere(Player player, DropTiers tiers, int level, int mapTier, IEnumerable<string> others)
+    /// <summary>The cards that drop in this map at this level, as the server itself answers: it keeps many cards to their
+    /// own maps. Asked once per map, tier and level.</summary>
+    HashSet<string> CardsHere(Player player, DropTiers tiers, int level, int mapTier, IEnumerable<string> others)
     {
         var drops = Game.DropsFor(player);
         string area = player.Layout.Id;
         lock (_poolsLock)
         {
-            if (_cardTiersHere.TryGetValue((tiers, area, mapTier, level), out var known)) return known;
-            var here = tiers.TiersAt(level).Where(t => drops.Card(new Random(0), level, area, mapTier, tiers.Only(t, level, others)) is not null).ToHashSet();
-            if (_cardTiersHere.Count > 2000) _cardTiersHere.Clear();
-            return _cardTiersHere[(tiers, area, mapTier, level)] = here;
+            if (_cardsHere.TryGetValue((tiers, area, mapTier, level), out var known)) return known;
+            var rng = new Random(0);
+            var here = tiers.Here(level, others, weights => drops.Card(rng, level, area, mapTier, weights)?.Type.Id);
+            if (_cardsHere.Count > 2000) _cardsHere.Clear();
+            return _cardsHere[(tiers, area, mapTier, level)] = here;
         }
     }
 
     /// <summary>The items of a category other mods added to the pool.</summary>
     static IEnumerable<string> Added(DropPoolCategory category) => DropPoolOverlays.Default.Snapshot.Where(e => e.Entry.Category == category)
         .Select(e => Program.Items.Find(e.Entry.ItemId)?.Id).OfType<string>().Distinct();
+
+    /// <summary><see cref="Added"/> with the weight each has.</summary>
+    static List<(string Id, double Weight)> AddedWeights(DropPoolCategory category) => [.. DropPoolOverlays.Default.Snapshot
+        .Where(e => e.Entry.Category == category && Program.Items.Find(e.Entry.ItemId) is not null)
+        .Select(e => (Program.Items.Find(e.Entry.ItemId)!.Id, e.Entry.Weight))];
 
     void LogTier(DropRoll roll, List<ItemDrops.Drop> drops, DropTiers tiers, string tier, string what)
     {
