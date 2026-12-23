@@ -1,5 +1,12 @@
 # Changelog — Vaalforged Drop
 
+## [0.21.1] - 2026-12-23
+
+### Fixed
+- The game crashed on opening the tab, when the loot filter's sample label was drawn: its layout was made while the game
+  ran, the game refused it, and then took the controls around it away. No layout is made at run time any more: the label's
+  colours are in the tab's own layout, which has those of the usual filters, and the nearest one is shown for any other.
+
 ## [0.21.0] - 2026-12-23
 
 ### Added

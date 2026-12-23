@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using LocalExile.Client.Sdk.Engine;
 
 namespace Vaalytics.Mods.VaalforgedDrop.Client;
@@ -18,16 +16,16 @@ internal sealed partial class DropTab
     /// <summary>The last change, until the game says whether it could load it.</summary>
     (string Path, byte[] Before, byte[] After)? _written;
 
-    IUiControl? _sampleHost, _sample, _filterLine;
-    IDisposable? _sampleFile;
-    string _sampleShown = "";
+    IUiControl? _filterLine;
+    readonly List<IUiControl> _sampleFills = [], _sampleEdges = [];
 
     static readonly string[] FilterLabels = ["filter_caption", "filter_name", "filter_plain", "filter_state", "filter_look", "filter_note"];
 
     void BuildFilter(IUiWindow layout)
     {
         foreach (string id in FilterLabels) _labels[id] = layout.Find<ILabel>(id);
-        _sampleHost = layout.Find<IUiControl>("filter_sample");
+        for (int i = 0; layout.Find<IUiControl>($"filter_fill_{i}") is { } fill; i++) _sampleFills.Add(fill);
+        for (int i = 0; layout.Find<IUiControl>($"filter_edge_{i}") is { } edge; i++) _sampleEdges.Add(edge);
         _filterLine = layout.Find<IUiControl>("filter_line");
         _buttons["filter_show"] = Wire("filter_show", () => Choose("filter_show", true));
         _buttons["filter_hide"] = Wire("filter_hide", () => Choose("filter_hide", false));
@@ -36,9 +34,9 @@ internal sealed partial class DropTab
 
     void ClosedFilter()
     {
-        // The window goes with the layout; only its file is ours to take back.
-        _sampleFile?.Dispose();
-        (_sampleFile, _sampleHost, _sample, _filterLine, _sampleShown, _filterArmed) = (null, null, null, null, "", "");
+        _sampleFills.Clear();
+        _sampleEdges.Clear();
+        (_filterLine, _filterArmed) = (null, "");
     }
 
     /// <summary>The server said what an item is to a filter.</summary>
@@ -97,7 +95,7 @@ internal sealed partial class DropTab
         if (wrong.Length > 0)
         {
             Sample(null, "");
-            foreach (string id in new[] { "filter_plain", "filter_look", "filter_note" }) Put(id, "");
+            foreach (string id in new[] { "filter_look", "filter_note" }) Put(id, "");
             Put("filter_state", wrong, TextMuted);
             foreach (string name in new[] { "filter_show", "filter_hide", "filter_reset" }) Enable(name, false);
             return;
@@ -110,8 +108,7 @@ internal sealed partial class DropTab
         Put("filter_state", (look.Shown ? "Shown" : "Hidden") + (look.Own ? " by your choice here" : look.Line > 0 ? $" by line {look.Line} of the filter" : ": no rule is about it"),
             look.Shown ? Success : Error);
         Put("filter_look", look.Shown ? DropText.Fit(LookText(look), room, "SmallNormal") : "");
-        Sample(look.Shown ? look : null, first.Base);
-        Put("filter_plain", look.Shown ? _sample is null ? first.Base : "" : "Not on the ground");
+        Sample(look.Shown ? look : null, look.Shown ? first.Base : "Not on the ground");
         Put("filter_note", DropText.Fit(NoteText(file, kind, look), room, "SmallNormal"), TextMuted);
         bool can = file.CanWrite && !filter.Damaged;
         Enable("filter_show", can && choice != true);
@@ -197,51 +194,22 @@ internal sealed partial class DropTab
         Refresh();
     }
 
-    /// <summary>The item's label in the filter's own colours. No control changes its background while it is shown, so a
-    /// small layout is made for each look, in memory.</summary>
+    /// <summary>The item's label in the filter's colours; without a look, nothing.</summary>
     void Sample(FilterLook? look, string name)
     {
-        string text = look is null || _sampleHost is null ? "" : SampleLayout(look, name);
-        if (text == _sampleShown) return;
-        _sampleShown = text;
-        try { _sample?.Destroy(); } catch (Exception ex) { context.Logger.Warn($"Vaalforged Drop: the filter sample stayed: {ex.Message}"); }
-        _sampleFile?.Dispose();
-        (_sample, _sampleFile) = (null, null);
-        if (text.Length == 0) return;
-        try
-        {
-            string path = $"Metadata/UI/Mods/vaalforged-drop/Sample{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16]}.ui";
-            _sampleFile = context.Game.Files.RegisterVirtualTextFile(path, text);
-            var window = context.Game.Ui.CreateWindowInto(_sampleHost!, path, "vd_sample");
-            if (window.NativeHandle != nint.Zero) _sample = window;
-        }
-        catch (Exception ex) { context.Logger.Warn($"Vaalforged Drop: no filter sample: {ex.Message}"); } // the plain name stands there instead
-    }
+        float room = _sizes.DetailWidth - 2 * DropLayout.Inset;
+        name = DropText.Fit(name, room - 32f, "NormalSC");
+        float wide = Math.Min(room, DropText.Line(name, "NormalSC") + 32f), left = (room - wide) / 2f;
+        Pick(_sampleEdges, look is null ? -1 : DropLayout.Nearest(DropLayout.SampleEdges, look.Colour("SetBorderColor", (0, 0, 0, 0))), 0f);
+        Pick(_sampleFills, look is null ? -1 : DropLayout.Nearest(DropLayout.SampleFills, look.Colour("SetBackgroundColor", (0, 0, 0, 240))), 2f);
+        var (r, g, b, _) = look?.Colour("SetTextColor", (200, 200, 200, 255)) ?? default;
+        Put("filter_plain", name, look is null ? Same : $"rgb({r}, {g}, {b})");
 
-    string SampleLayout(FilterLook look, string name)
-    {
-        const int high = DropLayout.SampleHeight, edge = 2;
-        string font = look.FontSize >= 40 ? "LargeSC" : look.FontSize >= 32 ? "NormalSC" : "SmallNormalSC";
-        int room = (int)(_sizes.DetailWidth - 2 * DropLayout.Inset);
-        if (DropText.Line(name, font) > room - 32) font = "SmallNormalSC";
-        name = DropText.Fit(name.Replace("\"", ""), room - 32, font);
-        int wide = Math.Min(room, (int)DropText.Line(name, font) + 32), left = (room - wide) / 2;
-        var (text, border, back) = (look.Colour("SetTextColor", (200, 200, 200, 255)), look.Colour("SetBorderColor", (0, 0, 0, 0)), look.Colour("SetBackgroundColor", (0, 0, 0, 240)));
-        var ui = new StringBuilder("<DEFINITIONS>\n");
-        Begin("Frame", "vd_sample_root", left, 0, wide, high, back);
-        foreach (var (id, x, y, w, h) in new[] { ("top", 0, 0, wide, edge), ("bottom", 0, high - edge, wide, edge), ("left", 0, edge, edge, high - 2 * edge), ("right", wide - edge, edge, edge, high - 2 * edge) })
+        void Pick(List<IUiControl> colours, int chosen, float edge)
         {
-            Begin("Frame", "vd_sample_" + id, x, y, w, h, border);
-            ui.Append("end\n");
-        }
-        Begin("Label", "vd_sample_name", 0, 0, wide, high, null);
-        ui.Append(CultureInfo.InvariantCulture, $"auto_size = false;\ntext_align = MiddleCentre;\nfont = Fonts.{font};\nforeground_colour = rgb( {text.R}, {text.G}, {text.B} );\ntext = \"{name}\";\nend\nend\n");
-        return ui.ToString();
-
-        void Begin(string kind, string id, int x, int y, int w, int h, (int R, int G, int B, int A)? fill)
-        {
-            ui.Append(CultureInfo.InvariantCulture, $"begin {kind}\nid = {id};\nlocation = {x}, {y};\nsize = {w}, {h};\nmouse_enabled = false;\n");
-            if (fill is { } c) ui.Append(CultureInfo.InvariantCulture, $"background_colour = argb( {c.A}, {c.R}, {c.G}, {c.B} );\n");
+            for (int i = 0; i < colours.Count; i++) Show(colours[i], i == chosen);
+            if (chosen >= 0 && chosen < colours.Count)
+                Place(colours[chosen], left + edge, edge, wide - 2 * edge, DropLayout.SampleHeight - 2 * edge, room, DropLayout.SampleHeight);
         }
     }
 }

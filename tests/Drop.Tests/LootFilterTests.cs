@@ -102,6 +102,14 @@ public class LootFilterTests
         Assert.True(With([Wisdom], true).Look(Wisdom) is { Shown: true, FontSize: 38 });
     }
 
+    /// <summary>The usual filters' colours are there as they are; a see-through one is what the panel makes of it.</summary>
+    [Theory]
+    [InlineData(249, 150, 25, 255, 0xF99619)]
+    [InlineData(20, 20, 0, 0, 0x070505)]
+    [InlineData(255, 255, 255, 255, 0xFFFFFF)]
+    public void Sample_NearestColour(int r, int g, int b, int a, int colour) =>
+        Assert.Equal(colour, DropLayout.SampleFills[DropLayout.Nearest(DropLayout.SampleFills, (r, g, b, a))]);
+
     [Fact]
     public void AUniquesRule_LeavesItsPlainBase()
     {

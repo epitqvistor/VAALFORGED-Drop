@@ -117,6 +117,13 @@ public class DropLayoutTests
         Assert.Equal([DropLayout.PagerEach(l.ListWidth), DropLayout.PagerHeight], Of("page_0_button", "size"));
         Assert.Equal([DropLayout.Inset, DropLayout.SampleTop], Of("filter_sample", "location"));
         Assert.Equal([l.DetailWidth - 2 * DropLayout.Inset, DropLayout.SampleHeight], Of("filter_sample", "size"));
+        foreach (var (name, colours) in new[] { ("fill", DropLayout.SampleFills), ("edge", DropLayout.SampleEdges) })
+        {
+            Assert.DoesNotContain($"id = filter_{name}_{colours.Length};", lines);
+            for (int i = 0; i < colours.Length; i++)
+                Assert.Contains($"background_colour = argb( 255, {colours[i] >> 16}, {colours[i] >> 8 & 255}, {colours[i] & 255} );",
+                    lines.Skip(Array.IndexOf(lines, $"id = filter_{name}_{i};")).TakeWhile(x => x != "end"));
+        }
         Assert.Equal(l.FilterCaptionWidth, Of("filter_caption", "size")[0]);
         // The Small layout has no room for "What this gives".
         if (kind != "Small") Assert.Equal(DropLayout.PagerEach(l.DetailWidth), Of("gives_page_prev_button", "size")[0]);
