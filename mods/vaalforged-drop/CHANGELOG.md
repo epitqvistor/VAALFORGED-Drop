@@ -1,5 +1,17 @@
 # Changelog — Vaalforged Drop
 
+## [0.20.0] - 2026-12-23
+
+### Added
+- A search box over the list: it looks through every group at once (currency, scarabs, cards, uniques and the rest) and
+  shows what it finds under the group's name. Click a row to change it. It needs All The Commands 2.5 or later.
+- **Hide disabled** next to it leaves out everything that never drops, by its own value or because its tier or type is
+  off. **Show disabled** brings it back, and the search finds it either way.
+- A hotkey, **Alt+V**: point at an item in your inventory or stash, or hold it on the cursor, and it
+  never drops from then on. Press it again on such an item and it drops at its default chance. It works for currency, scarabs, cards
+  and uniques that have a chance in the tab, in free mode, without opening the tab or pressing Save. The key can be changed in the
+  game's options, under Input. Items on the ground have to be picked up first.
+
 ## [0.19.5] - 2026-12-23
 
 ### Fixed

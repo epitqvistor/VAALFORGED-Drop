@@ -59,6 +59,16 @@ many); click a column header to sort. Click a scarab tier or type to see what it
 (two clicks) puts everything back to the default loot. The changes are the same ones Waypoint shows, and apply without
 a restart. Saving needs the `/item` chat command.
 
+The box over the list searches every group at once by name (All The Commands 2.5 or later). **Hide disabled** leaves out
+what never drops; the search finds it still.
+
+### Hotkey
+
+**Alt+V** turns an item off without the tab: point at it in your inventory or stash, or hold it on the cursor. Pressed
+again on an item that is off, it goes back to its default chance, not to one you had set. It saves at once, for everyone on the server,
+and needs free mode and the `/item` chat command. It covers currency, scarabs, cards and uniques with a chance of their own in the
+tab, but not items on the ground. The key can be changed in the game's options, under Input. It needs LECE, not All The Commands.
+
 ### Player presets
 
 **Player presets** saves your chances under a name, so others can play with them: an easy mode, a hard one, anything. In free

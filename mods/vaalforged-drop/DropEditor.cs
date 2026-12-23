@@ -112,12 +112,81 @@ public sealed class DropEditor
     public SortColumn SortedBy { get; private set; }
     public bool LowestFirst { get; private set; }
 
+    /// <summary>What is searched for, in every group at once; empty shows the picked group.</summary>
+    public string Search { get; private set; } = "";
+    public bool Searching => Search.Length > 0;
+    DropEntry? _before;
+
+    /// <summary>Items that never drop are left out of the list. A search still finds them, so they can be brought back.</summary>
+    public bool HideOff { get; private set; }
+
+    public void ToggleHideOff()
+    {
+        HideOff = !HideOff;
+        (Page, _slid) = (0, 0);
+    }
+
+    /// <summary>How many items of the picked group never drop.</summary>
+    public int OffCount => _entries.Count(e => GroupOf(e.Group) == Current.Id && IsItem(e) && IsOff(e));
+
+    /// <summary>What the button that hides them says.</summary>
+    public string HideText => HideOff ? $"Show disabled ({OffCount})" : "Hide disabled";
+
+    /// <summary>An item: not a tier, a map chance or another setting, which stay where they are.</summary>
+    static bool IsItem(DropEntry e) => e.Group is "currency" or "tainted" or "chisels" or "astrolabes" or "embers" or "ichors" or "bosses"
+        or ScarabWeights or CardWeights or UniqueSorts.Items;
+
+    /// <summary>It never drops: by its own value, or because its tier or type is off.</summary>
+    bool IsOff(DropEntry e) => e.Group == UniqueSorts.Items ? UniqueChance(e, Value) is 0
+        : Value(e) <= 0 || IsWeight(e) && e.Pool is { } tier && _rates.TryGetValue((TiersOf(e.Group), tier), out var t) && Value(t) <= 0;
+
+    bool Listed(DropEntry e) => !HideOff || !(IsItem(e) && IsOff(e));
+
+    /// <summary>Searches every group for names with all of these words; empty goes back to the picked group, or to the
+    /// place of the row picked meanwhile.</summary>
+    public void Seek(string text, int rows)
+    {
+        text = text.Trim();
+        if (text == Search) return;
+        if (!Searching) _before = Selected;
+        Search = text;
+        (Page, _slid) = (0, 0);
+        if (Searching || Selected is not { } found || found == _before) return;
+        _open.Add(found.Group == UniqueSorts.Items ? "unique " + found.Type : SectionOf(found) ?? "");
+        GoTo(Math.Max(0, Visible.ToList().IndexOf(found)) / Math.Max(1, rows), rows);
+    }
+
+    /// <summary>What the search found, under the title of each group.</summary>
+    List<DropEntry> Found()
+    {
+        string[] words = Bare(Search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var rows = new List<DropEntry>();
+        foreach (var group in _entries.Where(e => Bare(e.Label) is var name && words.All(w => name.Contains(w, StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(e => GroupOf(e.Group)).OrderBy(g => Array.FindIndex(Groups, x => x.Id == g.Key)))
+        {
+            rows.Add(new(group.Key, "##" + Of(group.First()).Title, Of(group.First()).Title, 0, 0));
+            // A type of uniques opens here too; what it lists is not listed again.
+            var types = Ordered(group.Where(IsUniqueType)).ToList();
+            foreach (var type in types)
+            {
+                rows.Add(type);
+                if (IsOpen(type)) rows.AddRange(Ordered(UniquesOf(type)));
+            }
+            rows.AddRange(Ordered(group.Where(e => !IsUniqueType(e) && !types.Any(t => e.Group == UniqueSorts.Items && t.Key == e.Type && IsOpen(t)))));
+        }
+        return rows;
+    }
+
+    /// <summary>"Maven's" is found as "mavens" too.</summary>
+    static string Bare(string text) => text.Replace("'", "").Replace("\u2019", "");
+
     public IReadOnlyList<DropEntry> Visible
     {
         get
         {
+            if (Searching) return Found();
             if (Current.Id == UniqueSorts.Tiers) return _entries.Length == 0 ? [] : UniqueRows();
-            var list = _entries.Where(e => GroupOf(e.Group) == Current.Id).ToList();
+            var list = _entries.Where(e => GroupOf(e.Group) == Current.Id && Listed(e)).ToList();
             if (!list.Any(e => SectionOf(e) is not null)) return [.. Ordered(list)];
             // Sections that open and close, each sorted inside.
             var result = new List<DropEntry>();
@@ -152,12 +221,13 @@ public sealed class DropEditor
         foreach (var (title, types) in UniqueSorts.Families)
         {
             var found = types.Select(t => _entries.FirstOrDefault(e => e.Group == UniqueSorts.Types && e.Key == t)).OfType<DropEntry>().ToList();
+            if (HideOff) found.RemoveAll(t => !UniquesOf(t).Any(Listed));
             if (found.Count == 0) continue;
             rows.Add(Caption(title));
             foreach (var type in Ordered(found))
             {
                 rows.Add(type);
-                if (IsOpen(type)) rows.AddRange(Ordered(UniquesOf(type)));
+                if (IsOpen(type)) rows.AddRange(Ordered(UniquesOf(type).Where(Listed)));
             }
         }
         return rows;
@@ -173,10 +243,12 @@ public sealed class DropEditor
         : IsWeight(e) || e.Group == UniqueSorts.Items ? RowKind.Child : RowKind.Plain;
 
     /// <summary>A type's name, and how many items it has.</summary>
-    public (string Name, int Count) NameOf(DropEntry type) => IsUniqueType(type) ? (type.Label, UniquesOf(type).Count) : TypeName(type);
+    public (string Name, int Count) NameOf(DropEntry type) => IsUniqueType(type) ? (type.Label, UniquesOf(type).Count(e => Searching || Listed(e))) : TypeName(type);
 
     /// <summary>What the items of the group are called, one of them.</summary>
-    public string ItemWord => Current.Id switch { "cardTiers" or "cardWeights" => "card", UniqueSorts.Tiers => "unique", _ => "scarab" };
+    public string ItemWord => WordOf(Current.Id);
+
+    public static string WordOf(string group) => GroupOf(group) switch { "cardTiers" or "cardWeights" => "card", UniqueSorts.Tiers => "unique", _ => "scarab" };
 
     /// <summary>A type's name without the number of its items, and that number ("Abyss (5)" is "Abyss" and 5).</summary>
     public static (string Name, int Count) TypeName(DropEntry type)
@@ -189,7 +261,7 @@ public sealed class DropEditor
     /// against the types, so their bars add up to its own. 0 in a group whose chances are not shares.</summary>
     public (double Types, double Plain) TopChances()
     {
-        if (!Current.Share) return (0, 0);
+        if (!Current.Share || Searching) return (0, 0);
         double types = 0, plain = 0;
         foreach (var e in Visible)
             if (KindOf(e) == RowKind.Type) types = Math.Max(types, Chance(e) ?? 0);
@@ -198,13 +270,13 @@ public sealed class DropEditor
     }
 
     /// <summary>What stands after a caption.</summary>
-    public string Note(DropEntry caption) => caption.Label switch
+    public string Note(DropEntry caption) => Searching ? "" : caption.Label switch
     {
         TierSection when caption.Group == UniqueSorts.Tiers => "how rare a unique is",
         TierSection => $"total {ChanceText(_entries.Where(e => e.Group == caption.Group).Sum(Value))}",
         TypeSection => $"{Visible.Count(e => KindOf(e) == RowKind.Type)} types - scarabs of the type, all tiers",
         _ => UniqueSorts.Families.FirstOrDefault(f => f.Title == caption.Label) is { Types: { } types }
-            ? $"{types.Sum(t => _byType.GetValueOrDefault(t)?.Count ?? 0)} uniques" : "",
+            ? $"{types.Sum(t => _byType.GetValueOrDefault(t)?.Count(Listed) ?? 0)} uniques" : "",
     };
 
     public bool IsOpen(DropEntry type) => _open.Contains(OpenKey(type));
@@ -237,7 +309,7 @@ public sealed class DropEditor
         _uniques = [.. entries.Where(e => e.Group == UniqueSorts.Items).OrderBy(e => e.Pool, StringComparer.Ordinal).ThenBy(e => e.Label, StringComparer.OrdinalIgnoreCase)];
         _byTier = _uniques.GroupBy(e => e.Pool ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         _byType = _uniques.GroupBy(e => e.Type ?? "").ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-        _rates = entries.Where(e => e.Group is UniqueSorts.Tiers or UniqueSorts.Types).GroupBy(e => (e.Group, e.Key)).ToDictionary(g => g.Key, g => g.First());
+        _rates = entries.Where(e => e.Group is UniqueSorts.Tiers or UniqueSorts.Types or "scarabs" or "cardTiers").GroupBy(e => (e.Group, e.Key)).ToDictionary(g => g.Key, g => g.First());
         _cardTotals = entries.Where(e => e.Group == CardWeights).GroupBy(e => e.Pool ?? "").ToDictionary(g => g.Key, g => g.Sum(e => e.Default), StringComparer.Ordinal);
         _cardShares = entries.Where(e => e.Group == "cardTiers").Sum(e => e.Default);
         _tierTotal = _rates.Values.Where(e => e.Group == UniqueSorts.Tiers).Sum(e => e.Default);
@@ -251,6 +323,7 @@ public sealed class DropEditor
     public void SelectGroup(int index)
     {
         if (index < 0 || index >= Groups.Length) return;
+        Search = "";
         (GroupIndex, Page, _slid) = (index, 0, 0);
         Reorder();
         Selected = Visible.FirstOrDefault(e => !IsHeader(e));
@@ -324,6 +397,8 @@ public sealed class DropEditor
     {
         if (IsCaption(entry)) return;
         if (!IsHeader(entry)) Selected = entry;
+        // A row found by a search: the panel beside it, and the list after the search, are its group's.
+        if (Searching) GroupIndex = Array.FindIndex(Groups, g => g.Id == GroupOf(entry.Group));
         if (KindOf(entry) == RowKind.Type && !_open.Remove(OpenKey(entry))) _open.Add(OpenKey(entry));
     }
 
@@ -377,6 +452,13 @@ public sealed class DropEditor
         foreach (var c in changes)
             if (_pending.TryGetValue((c.Group, c.Key), out double v) && v == c.Value) _pending.Remove((c.Group, c.Key));
         Load([.. _entries.Select(e => changes.FirstOrDefault(c => c.Group == e.Group && c.Key == e.Key) is { } c ? e with { Value = c.Value } : e)]);
+    }
+
+    /// <summary>The server changed this one outside the tab (the hotkey): it replaces a change not saved yet.</summary>
+    public void Took(DropChange change)
+    {
+        _pending.Remove((change.Group, change.Key));
+        if (Loaded) Saved([change]);
     }
 
     /// <summary>The real chance as one in how many, over its pool for a share.</summary>

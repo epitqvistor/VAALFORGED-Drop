@@ -33,12 +33,12 @@ internal sealed partial class DropTab(IClientContext context)
     Pager? _pager, _givesPager;
     IUiWindow? _layout;
     DropLayout _sizes = DropLayout.For("Wide");
-    IUiControl? _popup, _dot, _givesLine, _numberEdge;
+    IUiControl? _popup, _dot, _givesLine, _numberEdge, _searchEdge;
     bool _picking;
     // The number box, what it held when last read, and the row that was for.
-    ITextBox? _number;
+    ITextBox? _number, _search;
     (Func<ITextBox, string> Read, Action<ITextBox, string> Write)? _text;
-    string _numberSeen = "", _numberFor = "", _atcStatus = "";
+    string _searchSeen = "", _numberSeen = "", _numberFor = "", _atcStatus = "";
     bool _canType, _typing;
     DropEntry? _givesFor;
     int _givesPage;
@@ -56,7 +56,7 @@ internal sealed partial class DropTab(IClientContext context)
         _layout = l;
         _sizes = DropLayout.For(kind);
         foreach (string id in new[] { "list_title", "list_hint", "item_title", "help", "item_caption", "item_value",
-                     "item_line", "number_hint", "status_value", "pick_value", "pick_count", "gives_title", "gives_count", "gives_name_head",
+                     "item_line", "number_hint", "status_value", "search_hint", "pick_value", "pick_count", "gives_title", "gives_count", "gives_name_head",
                      "gives_chance_head", "gives_odds_head" })
             _labels[id] = l.Find<ILabel>(id);
         for (int i = 0; l.Find<IButton>($"row_{i}_button") is not null; i++)
@@ -80,7 +80,8 @@ internal sealed partial class DropTab(IClientContext context)
             int group = i;
             _picks.Add((Wire($"pick_{i}", () =>
             {
-                if (group == _editor.GroupIndex) return;
+                if (group == _editor.GroupIndex && !_editor.Searching) return;
+                ClearSearch();
                 _editor.SelectGroup(group);
                 (_givesFor, _givesPage) = (null, 0);
             }), l.Find<ILabel>($"pick_{i}_count")));
@@ -88,12 +89,18 @@ internal sealed partial class DropTab(IClientContext context)
         _number = l.Find<ITextBox>("number_box");
         _numberEdge = l.Find<IUiControl>("number_box_edge");
         if (_number is not null) _number.MaxLength = 16;
+        _search = l.Find<ITextBox>("search_box");
+        _searchEdge = l.Find<IUiControl>("search_box_edge");
+        if (_search is not null) _search.MaxLength = 40;
+        _editor.Seek("", _rows.Count); // the box of a new window is empty
         _text = AtcTabs.TextBoxes();
         BuildPresets(l);
         _pager = WirePager("page", _pageSlots, p => _editor.GoTo(p, _rows.Count), by => _editor.Turn(by, _rows.Count));
         if (_gives.Count > 0)
             _givesPager = WirePager("gives_page", _givesSlots, p => _givesPage = p, by => _givesPage += by);
         void Add(string name, Action click) => _buttons[name] = Wire(name, click, name == "save" ? White : Text);
+        Add("search_clear", ClearSearch);
+        Add("hide_off", _editor.ToggleHideOff);
         Add("sort_chance", () => _editor.Sort(DropEditor.SortColumn.Chance));
         Add("sort_default", () => _editor.Sort(DropEditor.SortColumn.Default));
         Add("sort_odds", () => _editor.Sort(DropEditor.SortColumn.Odds));
@@ -130,6 +137,7 @@ internal sealed partial class DropTab(IClientContext context)
     public void Frame(float deltaSeconds)
     {
         ReadNumber();
+        ReadSearch();
         PresetFrame(deltaSeconds);
         if (!_loading && _saving is null || (_wait -= deltaSeconds) > 0) return;
         Say(_saving is not null ? "The server did not confirm the save; open the tab again to see what it has."
@@ -142,10 +150,10 @@ internal sealed partial class DropTab(IClientContext context)
     public void Closed()
     {
         _layout = null;
-        _popup = _dot = _givesLine = _numberEdge = null;
-        _number = null;
+        _popup = _dot = _givesLine = _numberEdge = _searchEdge = null;
+        _number = _search = null;
         _text = null;
-        (_numberSeen, _numberFor, _picking) = ("", "", false);
+        (_searchSeen, _numberSeen, _numberFor, _picking) = ("", "", "", false);
         _picks.Clear();
         _labels.Clear();
         _buttons.Clear();
@@ -183,11 +191,20 @@ internal sealed partial class DropTab(IClientContext context)
         Refresh();
     }
 
+    /// <summary>The hotkey turned an item off or on.</summary>
+    public void OnItem(DropChange change)
+    {
+        _editor.Took(change);
+        Refresh();
+    }
+
     /// <summary>A row: a header opens or closes its type; any row (header or tier) also fills "What this gives".</summary>
     void OnRow(int row)
     {
         if (_editor.Row(row, _rows.Count) is not { } e || DropEditor.IsCaption(e)) return;
+        int group = _editor.GroupIndex;
         _editor.Click(row, _rows.Count);
+        if (group != _editor.GroupIndex) (_givesFor, _givesPage) = (null, 0); // found by a search, in another group
         // A scarab or card keeps the list of its tier or type; a tier or type shows its own.
         if (_editor.Gives(e).Count > 0) (_givesFor, _givesPage) = (e, 0);
     }
@@ -254,8 +271,14 @@ internal sealed partial class DropTab(IClientContext context)
         if (_layout is null) return;
         var group = _editor.Current;
         ShowPicker(group);
-        Put("list_title", group.Title);
-        Put("list_hint", group.Id switch
+        ShowSearch();
+        Put("list_title", _editor.Searching ? "Found" : group.Title);
+        Put("list_hint", _editor.Searching ? _editor.Visible.Count(e => !DropEditor.IsHeader(e)) switch
+        {
+            0 => "Nothing has this in its name",
+            var found => $"{found} found in every group, those that never drop too",
+        }
+        : group.Id switch
         {
             "scarabs" => "Chance = how many of all scarab drops are this",
             "cardTiers" or "cardWeights" => "Chance = how many of the usual card drops are this",
@@ -343,7 +366,7 @@ internal sealed partial class DropTab(IClientContext context)
         {
             Place(r.Note, left + named, 0f, (caption ? _sizes.RowWidth : _sizes.ChanceLeft) - left - named, high, _sizes.RowWidth, high);
             Colour(r.Note, caption ? TextMuted : Same);
-            if (type) SetText(r.Note, _sizes.TypeCount(count, _editor.ItemWord));
+            if (type) SetText(r.Note, _sizes.TypeCount(count, DropEditor.WordOf(e.Group)));
             else if (tiered) SetText(r.Note, UniqueSorts.Short(e.Pool ?? ""));
             else SetText(r.Note, _editor.Note(e) is { Length: > 0 } note ? "-  " + note : "");
         }
@@ -428,6 +451,37 @@ internal sealed partial class DropTab(IClientContext context)
         _numberFor = key;
         _text!.Value.Write(_number!, want);
         _numberSeen = _text.Value.Read(_number!);
+    }
+
+    /// <summary>The search box and the button that hides what never drops. A text box draws over a popup, so it makes way.</summary>
+    void ShowSearch()
+    {
+        bool box = _search is not null && _text is not null, covered = _picking || _presetsOpen;
+        Show(_search, box && !covered);
+        Show(_searchEdge, !covered);
+        Show(_labels.GetValueOrDefault("search_hint"), !covered);
+        Put("search_hint", !box ? "Search needs All The Commands 2.5" : _searchSeen.Length > 0 ? "" : "Search every group by name");
+        Enable("search_clear", _editor.Searching);
+        int off = _editor.OffCount;
+        Enable("hide_off", _editor.Loaded && !_editor.Searching && (off > 0 || _editor.HideOff));
+        if (_buttons.TryGetValue("hide_off", out var hide)) SetText(hide.Caption, _editor.HideText);
+    }
+
+    void ReadSearch()
+    {
+        if (_search is null || _text is not { } text) return;
+        string now = text.Read(_search);
+        if (now == _searchSeen) return;
+        _searchSeen = now;
+        Click(() => _editor.Seek(now, _rows.Count), "search");
+    }
+
+    void ClearSearch()
+    {
+        _editor.Seek("", _rows.Count);
+        if (_search is null || _text is not { } text) return;
+        text.Write(_search, "");
+        _searchSeen = text.Read(_search);
     }
 
     /// <summary>A box says nothing when its text changes (3.29.3d), so it is read each frame.</summary>

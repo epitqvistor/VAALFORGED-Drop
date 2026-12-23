@@ -53,6 +53,21 @@ public static class DropSettings
         return null;
     }
 
+    static readonly string[] ItemGroups = ["currency", "tainted", "chisels", "astrolabes", "embers", "ichors", "bosses",
+        DropEditor.ScarabWeights, DropEditor.CardWeights];
+
+    /// <summary>The setting an item has a chance of its own in; null when it has none.</summary>
+    public static (string Group, string Key)? PlaceOf(JsonObject values, string name, bool unique)
+    {
+        foreach (string group in unique ? [UniqueSorts.Items] : ItemGroups)
+            if (values[group] is JsonObject items && items.ContainsKey(name)) return (group, name);
+        return null;
+    }
+
+    /// <summary>Turns an item off, or one that is off back to its default.</summary>
+    public static DropChange Toggled(JsonObject values, JsonObject defaults, string group, string key) =>
+        new(group, key, values[group]![key]!.GetValue<double>() > 0 ? 0 : defaults[group]?[key]?.Deserialize<double>() ?? 0);
+
     static double Shown(string group, double value) => Fractions.ContainsKey(group) ? Clean(value * 100) : value;
 
     // 0.016 * 100 is 1.6, not 1.6000000000000001.

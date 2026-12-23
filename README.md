@@ -27,6 +27,8 @@ a **Vaalforged Drop** tab where you can customize the drops yourself:
   own values and keeps yours for later.
 - **16 categories**, from currency, scarabs, divination cards and maps to uniques, quality and overall quantity.
 - **Every scarab and card by name**: scarabs grouped by type (Ritual, Ultimatum, Breach...) and cards by tier, each with a weight of its own.
+- **Search** every category at once, and **hide** what you have turned off.
+- **Alt+V** on an item in your inventory or stash turns its drop off, and on again.
 - **Sort** every list by chance, and **Reset** everything to the defaults.
 
 | | Vaalforged Drop alone | + All The Commands |
@@ -67,7 +69,7 @@ The exact numbers are in the [mod's own README](mods/vaalforged-drop/README.md).
 | | Version | |
 |---|---|---|
 | [LocalExile](https://github.com/LocalExile/LocalExile) | 0.9.1-beta (also 0.7.3-beta to 0.9.0-beta) | required |
-| [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later (2.5.0 to type numbers) | optional, for the tab |
+| [All The Commands](https://github.com/epitqvistor/AllTheCommands) | 1.3.0 or later (2.5.0 to type numbers and search) | optional, for the tab |
 | [LECE](https://github.com/LocalExile/LocalExile-ClientExtender) | 1.6.11 or later | optional, for the tab |
 
 Saving changes in the tab needs the `/item` chat command on that server.
