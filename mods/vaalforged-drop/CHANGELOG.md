@@ -1,5 +1,14 @@
 # Changelog — Vaalforged Drop
 
+## [0.22.1] - 2026-12-25
+
+### Fixed
+- A divination card or scarab set to **Never drop** (by itself or with its tier) could still drop: the settings reached only
+  what monsters in maps roll themselves, so strongboxes, league rewards, Beyond's extra cards, bosses' own tables and the
+  campaign gave it anyway. It is now left out of every kill and container. Where a league mechanic drops one on the ground by itself, a
+  Scroll of Wisdom lies there instead, and the server log names it. Cards drawn from a Stacked Deck, and those a vendor or
+  a league hands over in a window, are still the server's own pick.
+
 ## [0.22.0] - 2026-12-23
 
 ### Added

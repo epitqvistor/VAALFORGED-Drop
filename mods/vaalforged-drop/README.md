@@ -26,8 +26,11 @@ The server still decides *whether* something drops. The shares decide *what* it 
 | `cardTiers` | Which tier it is when a monster in a map drops a divination card: T0 (the chase cards, from about 5 divine) to T5 (below 1 chaos). The defaults are the tiers' shares of the card weights, so a card's chance is its weight against all cards. Changing one changes that tier alone. A tier with no card in that map takes no part. In the campaign the server's own pick stays. |
 | `cardWeights` | How likely each card is, times 10000 (each stands alone: one turned off or raised leaves the others as they are): its share of 3.18 to 3.29 Stacked Deck openings; boss cards, which decks never give, from their price; five cards disabled in the game at 0; T0 and T1 ordered by price, so a dearer chase card is never more common; and no card rarer than the median card of a more valuable tier. In the tab they are under Cards, by tier. |
 | `scarabWeights` | How likely each scarab is within its tier: the server's own weights times 100 by default. In the tab they are under Scarabs, by type. |
-| `scarabs` | Which tier it is when a monster drops a scarab in a map: Common 65%, Uncommon 25%, Rare 8.5%, Mythic 1.4%, Extreme 0.1%. Several scarabs of one kill share the tier. Within a tier the server's own weights, drop levels and Atlas stats decide. Strongboxes, league mechanics, vendors and map stats that add scarabs keep their own pick, and scarabs of other mods their chance. |
+| `scarabs` | Which tier it is when a monster drops a scarab in a map: Common 65%, Uncommon 25%, Rare 8.5%, Mythic 1.4%, Extreme 0.1%. Several scarabs of one kill share the tier. Within a tier the server's own weights, drop levels and Atlas stats decide. Strongboxes, league mechanics, vendors and map stats that add scarabs keep their own pick, but never one set to 0, and scarabs of other mods their chance. |
 | `bosses` | Chance in percent per kill, replacing the server's own chance for that boss. |
+
+A **card or scarab** set to 0, by itself or with its tier, drops from no kill and no container, whatever adds it. One a league
+mechanic drops on the ground by itself becomes a Scroll of Wisdom (not cards staked in an Inscribed Ultimatum). Stacked Decks and reward windows keep the server's own pick.
 
 Each unique stands alone: one that is rarer or turned off leaves fewer uniques, not more of the others. From monsters an
 ordinary item drops in its place; a container gives a rare (a flask, a magic one) of the same base. This is for uniques that
