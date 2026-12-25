@@ -103,6 +103,7 @@ public sealed class VaalforgedDropMod : IMod
         // Shown times 100 and 10000, as the server's weights are small.
         _scarabWanted = Wanted(choices.ScarabWeights, 100);
         (_cardWanted, _cardUsual) = (Wanted(choices.CardWeights, 10000), Wanted(defaults.CardWeights, 10000));
+        (_neverScarabs, _neverCards) = (new(_scarabWanted, _scarabShares), new(_cardWanted, _cardShares));
         foreach (var split in new[] { Resolve(choices.Tainted), Resolve(choices.Chisels), Resolve(choices.Astrolabes) })
             foreach (uint hash in split.Hashes) _ground[hash] = split;
         foreach (var (item, bosses, exclusive) in DropSources.Bosses)
@@ -455,6 +456,7 @@ public sealed class VaalforgedDropMod : IMod
         Own(drops, Mine, currency, (byte)Math.Clamp(roll.Monster.Level, 1, 100), rng);
         Correct(drops, Mine, currency.Changed, drops.Count(d => currency.Pool.Contains(d.Type.Id) && Mine(d)),
             (byte)Math.Clamp(roll.Monster.Level, 1, 100), rng);
+        drops.RemoveAll(d => Never(roll.Player, d.Type));
         OnKillItems(roll, drops, rng);
         ThinCommon(drops, Mine, rng);
         Retier(roll.Player, drops, rng);
@@ -503,6 +505,15 @@ public sealed class VaalforgedDropMod : IMod
     /// <summary>The settings' weights per item name, as world.db's tier table names them, and the scale they are shown at.</summary>
     static Dictionary<string, double> Wanted(Dictionary<string, double> byName, double scale) =>
         byName.ToDictionary(e => e.Key, e => Math.Max(0, e.Value) / scale, StringComparer.Ordinal);
+
+    NeverDrops _neverScarabs = new(new Dictionary<string, double>(), new Dictionary<string, double>()),
+        _neverCards = new(new Dictionary<string, double>(), new Dictionary<string, double>());
+
+    /// <summary>A scarab or card the settings turn off. The tier roll keeps those out of a kill's own drops in maps; this
+    /// is for every other source: the campaign, bosses, containers, league rewards.</summary>
+    bool Never(Player player, ItemCatalog.BaseType type) =>
+        _neverCards.Lists(type.Name) ? _neverCards.Is(type.Name, Cards(player)?.TierOf(type.Id))
+        : _neverScarabs.Lists(type.Name) && _neverScarabs.Is(type.Name, Scarabs(player)?.TierOf(type.Id));
 
     DropTiers? Scarabs(Player player) => Tiers(player, "scarab");
     DropTiers? Cards(Player player) => Tiers(player, "card");
@@ -872,6 +883,7 @@ public sealed class VaalforgedDropMod : IMod
     void OnChest(Player player, string kind, string id, List<ItemDrops.Drop> drops)
     {
         bool strongbox = kind != "chest";
+        drops.RemoveAll(d => Never(player, d.Type));
         var contents = strongbox ? StrongboxCatalog.Find(id)?.Kind : null;
         // A Cartographer's Strongbox is about its maps.
         if (contents != StrongboxCatalog.Contents.Map) ThinMaps(drops, _maps.Chests, Random.Shared);
@@ -910,12 +922,21 @@ public sealed class VaalforgedDropMod : IMod
             }
     }
 
+    const string StakeArena = "UltimatumArenaEndgame";
+
     Item OnGround(Player player, Item item)
     {
         // The last word on a unique turned off, wherever it comes from: a boss's own table, a league encounter, another mod.
         // Kills and containers have already left those out. One with a source of its own set rarer is thinned here.
         if (item.Rarity == ItemRarity.Unique && Uniques(player).Kept(item) is < 1 and var kept && Random.Shared.NextDouble() >= kept)
             return Instead(player, item);
+        // So for a scarab or card turned off, as a league's reward: what lies there has to be something. Not in the arena of an
+        // Inscribed Ultimatum, which gives back the cards the player staked.
+        if (player.Layout.Id != StakeArena && Program.Items.ByHash(item.TypeHash) is { } type && Never(player, type) && Find("Scroll of Wisdom") is { } scroll)
+        {
+            _mod.Log($"{type.Name} is left out by the settings; a Scroll of Wisdom lies there instead.");
+            return ItemCatalog.Create(scroll);
+        }
         if (_ground.TryGetValue(item.TypeHash, out var split))
             return split.Reroll(item, ServerLevels.AreaLevel(player.Layout.Id), Random.Shared);
         // A Scrying Orb is made for the area it dropped in; without one it cannot be used.
