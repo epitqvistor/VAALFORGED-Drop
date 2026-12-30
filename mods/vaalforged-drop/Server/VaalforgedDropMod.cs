@@ -104,8 +104,11 @@ public sealed class VaalforgedDropMod : IMod
         _scarabWanted = Wanted(choices.ScarabWeights, 100);
         (_cardWanted, _cardUsual) = (Wanted(choices.CardWeights, 10000), Wanted(defaults.CardWeights, 10000));
         (_neverScarabs, _neverCards) = (new(_scarabWanted, _scarabShares), new(_cardWanted, _cardShares));
-        foreach (var split in new[] { Resolve(choices.Tainted), Resolve(choices.Chisels), Resolve(choices.Astrolabes) })
+        Split[] ground = [Resolve(choices.Tainted), Resolve(choices.Chisels), Resolve(choices.Astrolabes)];
+        foreach (var split in ground)
             foreach (uint hash in split.Hashes) _ground[hash] = split;
+        static List<(uint, double)> Weights(Split split) => [.. split.Entries.Select(e => (e.Value.Hash, e.Weight))];
+        _neverCurrency = NeverDrops.Currency(Weights(_currency), [.. ground.Append(_embers).Append(_ichors).Select(Weights)]);
         foreach (var (item, bosses, exclusive) in DropSources.Bosses)
             if (choices.Bosses.TryGetValue(item, out double percent) && Find(item) is { } type)
                 _bosses.Add(new(type, Math.Clamp(percent, 0, 100) / 100, new(bosses, StringComparer.Ordinal), exclusive));
@@ -509,9 +512,13 @@ public sealed class VaalforgedDropMod : IMod
     NeverDrops _neverScarabs = new(new Dictionary<string, double>(), new Dictionary<string, double>()),
         _neverCards = new(new Dictionary<string, double>(), new Dictionary<string, double>());
 
-    /// <summary>A scarab or card the settings turn off. The tier roll keeps those out of a kill's own drops in maps; this
-    /// is for every other source: the campaign, bosses, containers, league rewards.</summary>
-    bool Never(Player player, ItemCatalog.BaseType type) =>
+    HashSet<uint> _neverCurrency = [];
+
+    /// <summary>A currency, scarab or card the settings turn off, for every source: also what a league, an altar or a
+    /// strongbox's own modifier gives, which the picks by weight never see.</summary>
+    bool Never(Player player, ItemCatalog.BaseType type) => _neverCurrency.Contains(type.Hash) || NeverTiered(player, type);
+
+    bool NeverTiered(Player player, ItemCatalog.BaseType type) =>
         _neverCards.Lists(type.Name) ? _neverCards.Is(type.Name, Cards(player)?.TierOf(type.Id))
         : _neverScarabs.Lists(type.Name) && _neverScarabs.Is(type.Name, Scarabs(player)?.TierOf(type.Id));
 
@@ -915,7 +922,14 @@ public sealed class VaalforgedDropMod : IMod
     void OnChest(Player player, string kind, string id, List<ItemDrops.Drop> drops)
     {
         bool strongbox = kind != "chest";
-        drops.RemoveAll(d => Never(player, d.Type));
+        drops.RemoveAll(d => NeverTiered(player, d.Type));
+        OnChestContents(player, strongbox, id, drops);
+        // Last: the currency is picked again above, by the defaults.
+        drops.RemoveAll(d => _neverCurrency.Contains(d.Type.Hash));
+    }
+
+    void OnChestContents(Player player, bool strongbox, string id, List<ItemDrops.Drop> drops)
+    {
         var contents = strongbox ? StrongboxCatalog.Find(id)?.Kind : null;
         // A Cartographer's Strongbox is about its maps.
         if (contents != StrongboxCatalog.Contents.Map) ThinMaps(drops, _maps.Chests, Random.Shared);
@@ -962,7 +976,7 @@ public sealed class VaalforgedDropMod : IMod
         // Kills and containers have already left those out. One with a source of its own set rarer is thinned here.
         if (item.Rarity == ItemRarity.Unique && Uniques(player).Kept(item) is < 1 and var kept && Random.Shared.NextDouble() >= kept)
             return Instead(player, item);
-        // So for a scarab or card turned off, as a league's reward: what lies there has to be something. Not in the arena of an
+        // So for a currency, scarab or card turned off, as a league's reward: what lies there has to be something. Not in the arena of an
         // Inscribed Ultimatum, which gives back the cards the player staked.
         if (player.Layout.Id != StakeArena && Program.Items.ByHash(item.TypeHash) is { } type && Never(player, type) && Find("Scroll of Wisdom") is { } scroll)
         {

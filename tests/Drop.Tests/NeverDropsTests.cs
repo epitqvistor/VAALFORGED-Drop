@@ -22,4 +22,12 @@ public sealed class NeverDropsTests
         Assert.True(Cards.Lists("Hubris"));
         Assert.False(Cards.Lists("Another Mod's Card"));
     }
+
+    [Fact]
+    public void CurrencyAtZero_IsOff_AndAGroupOnlyWithAllOfIt()
+    {
+        var off = NeverDrops.Currency([("Chaos Orb", 0), ("Vaal Orb", 0), ("Divine Orb", 0.1)],
+            [("Tainted Chaos Orb", 0), ("Tainted Exalted Orb", 5)], [("Maven's Chisel of Avarice", 0), ("Maven's Chisel of Scarabs", 0)]);
+        Assert.Equal(["Chaos Orb", "Maven's Chisel of Avarice", "Maven's Chisel of Scarabs", "Vaal Orb"], off.Order(StringComparer.Ordinal));
+    }
 }

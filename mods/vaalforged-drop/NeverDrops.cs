@@ -12,4 +12,9 @@ public sealed class NeverDrops(IReadOnlyDictionary<string, double> weights, IRea
     /// <param name="tier">The item's tier; null when it is not known, and then only its own weight counts.</param>
     public bool Is(string name, string? tier) => weights.TryGetValue(name, out double weight)
         && (weight <= 0 || tier is not null && shares.TryGetValue(tier, out double share) && share <= 0);
+
+    /// <summary>The currency the settings turn off: each at 0, and a whole group (tainted, chisels) with every one at 0. One of
+    /// a group at 0 is not in it: another of the group drops in its place.</summary>
+    public static HashSet<T> Currency<T>(IEnumerable<(T Item, double Weight)> currency, params IEnumerable<IReadOnlyCollection<(T Item, double Weight)>> groups) =>
+        [.. currency.Concat(groups.Where(g => g.All(e => e.Weight <= 0)).SelectMany(g => g)).Where(e => e.Weight <= 0).Select(e => e.Item)];
 }
