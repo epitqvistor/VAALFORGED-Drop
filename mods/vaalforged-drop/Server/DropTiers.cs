@@ -24,6 +24,11 @@ public sealed class DropTiers
 
     /// <summary>What is wrong with the classification; with anything here the tiers are not used.</summary>
     public List<string> Errors { get; } = [];
+    /// <summary>Items of the table the server does not drop now (it turned them off): left out, the rest works.</summary>
+    public List<string> NotDropping { get; } = [];
+    /// <summary>Items the server drops that the table does not know (a newer server's): they drop by the server's weight.</summary>
+    public List<string> Untiered { get; } = [];
+    readonly List<(string Id, int DropLevel, double Weight)> _untiered = [];
     public int Count => _items.Count;
 
     /// <param name="names">The tiers, in order.</param>
@@ -51,12 +56,16 @@ public sealed class DropTiers
         {
             if (_tiers.TryGetValue(id, out string? tier)) _items.Add(new(id, level, weight, wanted?.GetValueOrDefault(id, weight) ?? weight,
                 usual?.GetValueOrDefault(id, weight) ?? weight, tier));
-            else Errors.Add($"{name} ({id}) has no tier");
+            else
+            {
+                Untiered.Add(name);
+                _untiered.Add((id, level, weight));
+            }
         }
-        // Ruthless drops fewer items than the table lists; an item nothing drops may not be listed.
+        // Ruthless drops fewer items than the table lists, and a newer server may have turned some off.
         var known = _items.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
         foreach (string id in _tiers.Keys)
-            if (!known.Contains(id) && obtainable?.Invoke(id) != true) Errors.Add($"{id} does not drop");
+            if (!known.Contains(id) && obtainable?.Invoke(id) != true) NotDropping.Add(id);
     }
 
     public string? TierOf(string id) => _tiers.GetValueOrDefault(id);
@@ -77,7 +86,7 @@ public sealed class DropTiers
         var open = at.Tiers.Where(t => t.Items.Any(s => s.Want > 0 && weights.Item(s.Id) > 0))
             .Select(t => (Value: t.Tier, Weight: t.Share)).ToList();
         if (DropMath.Pick(open, _ => true, rng) is not { } tier) return null;
-        Keep(weights, tier, at, others);
+        Keep(weights, tier, at, others.Concat(_untiered.Select(u => u.Id)).Distinct());
         return tier;
     }
 
@@ -118,7 +127,7 @@ public sealed class DropTiers
             if (of > 0) chances.Add((tier, Math.Max(0, _shares.GetValueOrDefault(tier)) / shares * items.Sum(s => s.Want * weights.Item(s.Id)) / of));
         }
         double amount = chances.Sum(c => c.Weight);
-        var added = others.Where(o => TierOf(o.Id) is null).ToList();
+        var added = others.Where(o => TierOf(o.Id) is null).Concat(_untiered.Where(u => u.DropLevel <= level && here.Contains(u.Id)).Select(u => (u.Id, u.Weight))).ToList();
         double foreign = added.Sum(o => o.Weight * weights.Item(o.Id)) / usual;
         weights.Cards *= (amount + foreign) / (1 + foreign);
         string? picked = DropMath.Pick(chances, _ => true, rng);

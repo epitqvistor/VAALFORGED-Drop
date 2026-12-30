@@ -1,5 +1,21 @@
 # Changelog — Vaalforged Drop
 
+## [0.22.2] - 2026-12-30
+
+### Fixed
+- On LocalExile 0.10.0-beta none of the divination card settings worked: that version turned off five cards the mod's tier
+  table still lists, the mod took the table for wrong and left all cards to the server. The server gives some chase cards
+  far more often (The Slumbering Beast about 377 times the weight it has here). A card or scarab the server turned off is
+  now left out, and one the table does not know yet drops by the server's own weight; the rest follow the settings. The log
+  says which.
+  A rare card raised to 100% with every other card off did not drop at all there.
+- In a map that gets its cards from other maps (a Scrying Orb, or the atlas keystone The Paths Not Taken, which gives two
+  other maps' cards in place of the map's own), the card chances were counted for the wrong map, so some of the cards that
+  can drop there never did, whatever their setting.
+
+### Changed
+- `compatibleClientVersions` lists 0.10.0-beta.
+
 ## [0.22.1] - 2026-12-25
 
 ### Fixed

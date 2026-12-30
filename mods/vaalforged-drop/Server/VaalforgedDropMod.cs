@@ -542,7 +542,12 @@ public sealed class VaalforgedDropMod : IMod
                     tiers = new(cards ? DropTiers.CardNames : DropTiers.ScarabNames, active, rows.Select(r => (r.Id, r.Tier, r.Name)),
                         cards ? _cardShares : _scarabShares, id => drops.PublishedCategoryWeight(category, id) > 0,
                         ById(cards ? _cardWanted : _scarabWanted), cards ? _cardSharesUsual : null, cards ? ById(_cardUsual) : null);
-                    if (tiers.Errors.Count == 0) _mod.Log($"{category} tiers: {tiers.Summary}.");
+                    if (tiers.Errors.Count == 0)
+                    {
+                        _mod.Log($"{category} tiers: {tiers.Summary}.");
+                        if (tiers.NotDropping.Count > 0) _mod.Log($"{tiers.NotDropping.Count} {category}(s) of the tiers do not drop on this server.");
+                        if (tiers.Untiered.Count > 0) _mod.Log($"no tier for {string.Join(", ", tiers.Untiered.Take(10))}{(tiers.Untiered.Count > 10 ? $" and {tiers.Untiered.Count - 10} more" : "")}: dropped by the server's own weight.");
+                    }
                     else
                     {
                         _mod.Log($"the {category} tiers are wrong, so {category}s drop as without the mod: {string.Join("; ", tiers.Errors.Take(10))}{(tiers.Errors.Count > 10 ? $" and {tiers.Errors.Count - 10} more" : "")}.");
@@ -575,15 +580,42 @@ public sealed class VaalforgedDropMod : IMod
     HashSet<string> CardsHere(Player player, DropTiers tiers, int level, int mapTier, IEnumerable<string> others)
     {
         var drops = Game.DropsFor(player);
-        string area = player.Layout.Id;
+        var areas = CardAreas(player);
+        string area = string.Join('|', areas);
         lock (_poolsLock)
         {
             if (_cardsHere.TryGetValue((tiers, area, mapTier, level), out var known)) return known;
             var rng = new Random(0);
-            var here = tiers.Here(level, others, weights => drops.Card(rng, level, area, mapTier, weights)?.Type.Id);
+            var here = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string from in areas) here.UnionWith(tiers.Here(level, others, weights => drops.Card(rng, level, from, mapTier, weights)?.Type.Id));
             if (_cardsHere.Count > 2000) _cardsHere.Clear();
             return _cardsHere[(tiers, area, mapTier, level)] = here;
         }
+    }
+
+    // Newer than the oldest server the mod runs on (0.9.0-beta has it, 0.7.3-beta does not).
+    static readonly System.Reflection.PropertyInfo? SecondCardArea = typeof(MapDevice.MapArea).GetProperty("SecondaryDivinationCardArea");
+
+    /// <summary>The maps whose cards drop here: this one, the one a Scrying Orb took them from, or with The Paths Not
+    /// Taken two others and not this one.</summary>
+    static string[] CardAreas(Player player)
+    {
+        var run = Game.MapRunOf(player);
+        var mods = Game.MapModsOf(player);
+        // Without a second area the server picks one of the keystone's two for each kill: both of its picks are asked for.
+        var areas = new SortedSet<string>(StringComparer.Ordinal)
+        {
+            AtlasKeystoneMechanics.ResolveDivinationCardArea(player, run, mods, new Pick(0)),
+            AtlasKeystoneMechanics.ResolveDivinationCardArea(player, run, mods, new Pick(1)),
+        };
+        if (run is not null && SecondCardArea?.GetValue(run.Area) is string { Length: > 0 } second) areas.Add(second);
+        return [.. areas];
+    }
+
+    /// <summary>A coin that always falls on one side.</summary>
+    sealed class Pick(int side) : Random
+    {
+        public override int Next(int maxValue) => Math.Min(side, maxValue - 1);
     }
 
     /// <summary>The items of a category other mods added to the pool.</summary>
