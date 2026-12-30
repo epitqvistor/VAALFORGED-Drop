@@ -136,8 +136,8 @@ Edit them in Waypoint (Mods panel) or in `data/mods/vaalforged-drop.json`; the m
 
 The mod adds the table `vaalforged_scarab_tiers` to the server's world.db **at the next server start** after it is installed:
 one row per scarab that drops, with its tier (`common`, `uncommon`, `rare`, `mythic`, `extreme`). Edit the rows and use
-`/reload` to move a scarab. If a scarab that drops has no tier, or one that does not drop is listed, the log
-says which and scarabs drop as without the mod. Each scarab the roll gives is in the log with its tier.
+`/reload` to move a scarab. A scarab that drops but has no tier drops by the server's own weight, and one listed that
+does not drop is left out; the log says so. With an unknown tier name scarabs drop as without the mod. Each scarab the roll gives is in the log with its tier.
 
 ## Card tiers
 
