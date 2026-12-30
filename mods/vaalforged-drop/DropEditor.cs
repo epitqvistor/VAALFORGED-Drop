@@ -55,16 +55,17 @@ public sealed class DropEditor
     public static bool IsRate(DropEntry e) => e.Group is UniqueSorts.Types or UniqueSorts.Items;
 
     /// <summary>A unique only a source of its own drops (a boss, a league, a recipe): its row says how many of those drops stay.</summary>
-    static bool HasOwnSource(DropEntry e) => e.Group == UniqueSorts.Items && e.Pool == UniqueSorts.OwnSource;
+    static bool HasOwnSource(DropEntry e) => e.Group == UniqueSorts.Items && UniqueSorts.HasOwnSource(e.Pool);
 
     /// <summary>The row shows how much is left of the usual, not a share of the unique drops: such a unique, or a type that has
     /// no others (maps).</summary>
-    public bool OfItsUsual(DropEntry e) => HasOwnSource(e) || IsUniqueType(e) && UniquesOf(e) is { Count: > 0 } all && all.All(HasOwnSource);
+    public bool OfItsUsual(DropEntry e) => HasOwnSource(e) || IsSources(e) || IsUniqueType(e) && UniquesOf(e) is { Count: > 0 } all && all.All(HasOwnSource);
 
     /// <summary>The title over those uniques in an open type.</summary>
     const string OwnSection = "From a boss, league or recipe";
 
-    static bool IsUniqueType(DropEntry e) => e.Group == UniqueSorts.Types && e.Key != UniqueSorts.All;
+    static bool IsUniqueType(DropEntry e) => e.Group == UniqueSorts.Types && e.Key is not (UniqueSorts.All or UniqueSorts.Sources);
+    static bool IsSources(DropEntry e) => e.Group == UniqueSorts.Types && e.Key == UniqueSorts.Sources;
 
     /// <summary>The card tiers as the tab names them.</summary>
     public static readonly Dictionary<string, string> CardTierNames = new(StringComparer.Ordinal)
@@ -226,7 +227,7 @@ public sealed class DropEditor
     /// rarest tier first.</summary>
     List<DropEntry> UniqueRows()
     {
-        List<DropEntry> rows = [.. _entries.Where(e => e.Group == UniqueSorts.Types && e.Key == UniqueSorts.All), Caption(TierSection),
+        List<DropEntry> rows = [.. _entries.Where(e => e.Group == UniqueSorts.Types && !IsUniqueType(e)), Caption(TierSection),
             .. Ordered(_entries.Where(e => e.Group == UniqueSorts.Tiers))];
         foreach (var (title, types) in UniqueSorts.Families)
         {
@@ -253,7 +254,9 @@ public sealed class DropEditor
 
     /// <summary>The uniques of a type, of a tier, or all of them.</summary>
     IReadOnlyList<DropEntry> UniquesOf(DropEntry e) => e.Key == UniqueSorts.All ? _uniques
-        : (e.Group == UniqueSorts.Tiers ? _byTier : _byType).GetValueOrDefault(e.Key) ?? [];
+        : IsSources(e) ? [.. _uniques.Where(HasOwnSource)]
+        : e.Group == UniqueSorts.Tiers ? [.. _uniques.Where(u => UniqueSorts.SwitchOf(u.Pool) == e.Key)]
+        : _byType.GetValueOrDefault(e.Key) ?? [];
 
     DropEntry Caption(string text) => new(Current.Id, "##" + text, text, 0, 0);
 
@@ -538,7 +541,9 @@ public sealed class DropEditor
         if (IsHeader(e) || GroupOf(e.Group) != UniqueSorts.Tiers) return null;
         // One with a source of its own, or a type of only such: how many of the usual drops stay.
         if (OfItsUsual(e))
-            return HasOwnSource(e) ? UniqueSorts.Kept(Rate(e.Type ?? "") * 100, value(e), Rate(UniqueSorts.All) * 100)
+            return HasOwnSource(e) ? UniqueSorts.Kept(UniqueSorts.SwitchOf(e.Pool) is { } own && _rates.TryGetValue((UniqueSorts.Tiers, own), out var t) ? value(t) : 1,
+                    Rate(e.Type ?? "") * 100, value(e), Rate(UniqueSorts.All) * 100, Rate(UniqueSorts.Sources) * 100)
+                : IsSources(e) ? Rate(UniqueSorts.All) <= 0 ? 0 : Math.Min(1, value(e) / 100)
                 : value(e) <= 0 || Rate(UniqueSorts.All) <= 0 ? 0 : 1;
         if (e.Group == UniqueSorts.Items) return One(e);
         // Without its uniques (none reached the tab) a tier is what it is set to.
@@ -553,6 +558,20 @@ public sealed class DropEditor
                     * UniqueSorts.Rate(value(tier), tier.Default, Rate(u.Type ?? "") * 100, value(u), Rate(UniqueSorts.All) * 100);
         }
     }
+
+    /// <summary>What turns a unique off that is not turned off itself: its tier, its type or one of the rows for many; null for a
+    /// unique that drops, or that is itself set to 0.</summary>
+    public string? OffBy(DropEntry e)
+    {
+        if (e.Group != UniqueSorts.Items || Value(e) <= 0 || !IsOff(e)) return null;
+        bool Zero(string group, string? key) => key is not null && _rates.TryGetValue((group, key), out var r) && Value(r) <= 0;
+        return Zero(UniqueSorts.Tiers, UniqueSorts.SwitchOf(e.Pool)) ? UniqueSorts.SwitchOf(e.Pool)
+            : new[] { e.Type, HasOwnSource(e) ? UniqueSorts.Sources : null, UniqueSorts.All }.FirstOrDefault(key => Zero(UniqueSorts.Types, key));
+    }
+
+    /// <summary>The panel's line for a unique something else turns off, and how to keep it.</summary>
+    public static string OffLine(string by) => by == UniqueSorts.Sources ? "by Boss/league (0%)" : $"by {by} (0%)";
+    public const string OffHelp = "To keep only this one, set its own rate, e.g. 99%.";
 
     /// <summary>Rows that show a computed chance, not the value as set.</summary>
     public static bool Computed(DropEntry e) =>
@@ -609,7 +628,7 @@ public sealed class DropEditor
         }
         else if (e.Group is "scarabs" or "cardTiers")
             found = _entries.Where(x => x.Group == WeightsOf(e.Group) && x.Pool == e.Key);
-        else return IsUniqueType(e) || e.Group == UniqueSorts.Tiers ? [.. UniquesOf(e).OrderBy(HasOwnSource).ThenByDescending(x => UniqueChance(x, Value) ?? 0)] : [];
+        else return IsUniqueType(e) || IsSources(e) || e.Group == UniqueSorts.Tiers ? [.. UniquesOf(e).OrderBy(HasOwnSource).ThenByDescending(x => UniqueChance(x, Value) ?? 0)] : [];
         return [.. found.OrderByDescending(x => ScarabChance(x) ?? 0)];
     }
 
@@ -633,8 +652,9 @@ public sealed class DropEditor
     {
         "scarabs" => "Scarab tier. A tier is rolled first, then a scarab of that tier by weight.",
         ScarabWeights => $"A scarab of the {e.Pool ?? "same"} tier. Raising its weight takes from the others of that tier.",
-        UniqueSorts.Tiers => "How many of the usual uniques are of this tier. The others stay.",
+        UniqueSorts.Tiers => "How many of the usual uniques are of this tier. 0% turns off all of it.",
         UniqueSorts.Types when e.Key == UniqueSorts.All => "How many uniques drop in all. 100% is as usual, 0% is none.",
+        UniqueSorts.Types when IsSources(e) => "Only from a boss, league or recipe. 50% keeps half, 0% none.",
         UniqueSorts.Types => "How often they drop: 100% is as usual. Never drop turns them all off.",
         UniqueSorts.Items when HasOwnSource(e) => "Only from a boss, league or recipe. 50% keeps half, 0% none.",
         UniqueSorts.Items => $"{UniqueSorts.Short(e.Pool ?? "")} unique. 100% is as usual, 200% is twice as often, 0% is never.",

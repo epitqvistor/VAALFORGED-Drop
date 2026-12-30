@@ -418,16 +418,18 @@ internal sealed partial class DropTab(IClientContext context)
     {
         var s = _editor.Selected;
         Put("item_title", s?.Label ?? group.Title);
-        Put("help", DropEditor.Help(group, s));
+        string? offBy = s is null ? null : _editor.OffBy(s);
+        Put("help", offBy is null ? DropEditor.Help(group, s) : DropEditor.OffHelp);
         Put("item_caption", s is null ? "" : DropEditor.IsWeight(s) ? "Weight" : DropEditor.IsRate(s) ? "Drop rate" : group.Id == "quantity" ? "Amount" : "Chance");
         if (s is null)
         {
             foreach (string id in new[] { "item_value", "item_line" }) Put(id, "");
             return;
         }
-        string value = DropEditor.Shown(s, _editor.Value(s)), odds = _editor.Odds(s);
+        // Turned off by its tier or type, its own 100% says nothing: the panel says what did it.
+        string value = offBy is null ? DropEditor.Shown(s, _editor.Value(s)) : "Off", odds = _editor.Odds(s);
         Put("item_value", value);
-        Put("item_line", $"default {DropEditor.Shown(s, s.Default)} - " + (DropEditor.IsWeight(s) ? $"{ChanceShown(s)} of all, {odds}"
+        Put("item_line", offBy is not null ? DropEditor.OffLine(offBy) : $"default {DropEditor.Shown(s, s.Default)} - " + (DropEditor.IsWeight(s) ? $"{ChanceShown(s)} of all, {odds}"
             : s.Key == UniqueSorts.All ? odds == "as usual" ? odds : $"{ChanceShown(s)} of the usual"
             : _editor.OfItsUsual(s) ? odds
             : DropEditor.IsRate(s) ? $"{ChanceShown(s)} of uniques, {odds}"

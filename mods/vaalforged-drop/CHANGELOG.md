@@ -1,5 +1,18 @@
 # Changelog — Vaalforged Drop
 
+## [0.22.3] - 2026-12-30
+
+### Fixed
+- A tier of uniques set to 0 left its boss, league and recipe uniques on: they had no tier in the mod, kept showing 100% and
+  kept dropping. The 259 of them the server has in a tier go off with it now. A tier set to anything else leaves them as
+  they are.
+
+### Added
+- **Boss/league uniques**, a row under All uniques: the rate of all 722 that only a boss, a league or a recipe gives, at
+  once, also of the 463 without a tier. 50% keeps half of them, 0% none.
+- A unique that is off because of its tier, its type or one of those rows says so in the panel ("Off by Tier 5 (0%)") in
+  place of its own 100%, and how to keep it: with a rate of its own, e.g. 99%.
+
 ## [0.22.2] - 2026-12-30
 
 ### Fixed

@@ -190,9 +190,22 @@ public class DropLayoutTests
     {
         var group = DropEditor.Groups.First(g => g.Id == "uniques");
         DropEntry[] rows = [new("uniques", "Tier 0", "", 1, 1), new("uniqueTypes", UniqueSorts.All, "", 100, 100), new("uniqueTypes", "Belts", "Belts", 100, 100),
-            new("uniqueItems", "Headhunter", "Headhunter", 100, 100, "Tier 0", "Belts"), new("uniqueItems", "Cortex", "Cortex", 100, 100, UniqueSorts.OwnSource, "Maps")];
+            new("uniqueItems", "Headhunter", "Headhunter", 100, 100, "Tier 0", "Belts"), new("uniqueItems", "Cortex", "Cortex", 100, 100, UniqueSorts.OwnSource, "Maps"),
+            new("uniqueTypes", UniqueSorts.Sources, "", 100, 100)];
         float room = 2 * (DropLayout.For(kind).DetailWidth - 2 * DropLayout.Inset) * 0.93f; // a line ends at a word
         Assert.All(rows, r => Assert.True(DropText.Line(DropEditor.Help(group, r), "SmallNormal") <= room, $"{DropEditor.Help(group, r)}: {DropText.Line(DropEditor.Help(group, r), "SmallNormal")} in {room}"));
+    }
+
+    /// <summary>What turned a unique off fits beside "Off", and the advice under it its two lines.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void OffLine_Fits(string kind)
+    {
+        var l = DropLayout.For(kind);
+        float inner = l.DetailWidth - 2 * DropLayout.Inset, room = inner - DropText.Line("Off", "LargeSC") - 14f;
+        Assert.All(UniqueSettings.Keys("uniqueTypes").Concat(UniqueSettings.Keys("uniques")), by => Assert.True(DropText.Line(DropEditor.OffLine(by), "SmallNormal") <= room, by));
+        Assert.True(DropText.Line(DropEditor.OffHelp, "SmallNormal") <= 2 * inner * 0.93f);
+        Assert.True(DropText.Line(UniqueSorts.Sources, "NormalSC") <= l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Plain), $"{DropText.Line(UniqueSorts.Sources, "NormalSC")} in {l.NameLeft + l.NameWidth - l.NameLeftOf(RowKind.Plain)}");
     }
 
     [Fact]

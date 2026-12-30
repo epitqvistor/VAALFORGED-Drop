@@ -320,7 +320,7 @@
     "uniques": {
       "type": "map",
       "label": "Unique tiers",
-      "description": "How many of the usual unique drops are of each tier, in percent: Tier 0 the rarest (Mageblood, Headhunter), Tier 5 the most common. Changing one changes that tier alone: less of it means fewer uniques, not more of the others. At 0 a tier drops only its uniques set to a rate of their own (anything but 100).",
+      "description": "How many of the usual unique drops are of each tier, in percent: Tier 0 the rarest (Mageblood, Headhunter), Tier 5 the most common. Changing one changes that tier alone: less of it means fewer uniques, not more of the others. At 0 a tier turns off its boss and league uniques too, and drops only its uniques set to a rate of their own (anything but 100).",
       "default": {
         "Tier 0": 0.00944444,
         "Tier 1": 0.1,
@@ -339,9 +339,10 @@
     "uniqueTypes": {
       "type": "map",
       "label": "Unique types",
-      "description": "How often each type of unique drops, in percent of the usual: 100 is normal, 50 half as often, 0 never. All uniques counts for every one of them. Uniques only a boss, league or recipe gives count 0 alone: it turns them off too.",
+      "description": "How often each type of unique drops, in percent of the usual: 100 is normal, 50 half as often, 0 never. All uniques counts for every one of them. Uniques only a boss, league or recipe gives count 0 alone: it turns them off too. Boss/league uniques is the rate of all of those at once: 50 keeps half, 0 none, over 100 is as 100.",
       "default": {
         "All uniques": 100,
+        "Boss/league uniques": 100,
         "Amulets": 100,
         "Belts": 100,
         "Rings": 100,

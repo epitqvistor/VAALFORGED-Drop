@@ -41,14 +41,16 @@ unique where only uniques have that base, and the log says so.
 The other uniques have a **source of their own** (a boss, a league, a recipe), which rolls them: boss and league uniques,
 replicas, corrupted ones, unique maps, fragments, contracts and relics. In the tab they are in their type under *From a boss,
 league or recipe*. They can be turned off or made rarer, not more common: at 50 half of those that would land on the ground
-stay, and the rest become a rare of their base, or a Scroll of Wisdom where only uniques have that base. They have no tier;
-their type or All uniques at 0 turns them off, any other value there leaves them as they are.
+stay, and the rest become a rare of their base, or a Scroll of Wisdom where only uniques have that base. Those
+the server has in a tier (259 of 722) are turned off with it; for the rest, and for all of them at once, there is **Boss/league
+uniques** in `uniqueTypes`. Their tier, their type or All uniques at 0 turns them off, any other value there leaves
+them as they are; Boss/league uniques at 50 keeps half.
 
 A unique of another mod is in the list once that mod adds it to the server's unique catalogue. League reward windows, vendors
 and divination card turn-ins are not on the ground and keep their uniques.
 
 To keep one unique while its tier, its type or All uniques is off (0%), set that unique to a rate of its own: anything but
-100, e.g. 200. It then drops as if the one turned off were as usual, while the rest stay off.
+100, e.g. 200 (99 for one with a source of its own). It then drops as if the one turned off were as usual, while the rest stay off.
 
 Not changed: anything else, including quality currency strongboxes, Ritual, Legion and other league reward
 windows, and Orbs of Dominance from bosses other than the Maven. Orb of Conflict drops only from The Black Star
