@@ -1,5 +1,14 @@
 # Changelog — Vaalforged Drop
 
+## [0.22.4] - 2026-12-30
+
+### Fixed
+- A currency set to **Never drop** (Chaos Orb, Vaal Orb) could still drop: what an Eldritch altar, a league or another mod
+  added to a kill stayed on purpose, as did the Vaal Orbs of strongboxes and everything in quality currency strongboxes. It
+  is now left out of every kill and container. Where a league mechanic drops one on the ground by itself, a Scroll of Wisdom
+  lies there instead, and the server log names it. The same holds for tainted currency, Maven's Chisels, Astrolabes, Embers
+  and Ichors when every one of the group is off. Reward windows, vendors and what the player drops are left alone.
+
 ## [0.22.3] - 2026-12-30
 
 ### Fixed

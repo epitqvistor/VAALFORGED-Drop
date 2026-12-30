@@ -29,7 +29,8 @@ The server still decides *whether* something drops. The shares decide *what* it 
 | `scarabs` | Which tier it is when a monster drops a scarab in a map: Common 65%, Uncommon 25%, Rare 8.5%, Mythic 1.4%, Extreme 0.1%. Several scarabs of one kill share the tier. Within a tier the server's own weights, drop levels and Atlas stats decide. Strongboxes, league mechanics, vendors and map stats that add scarabs keep their own pick, but never one set to 0, and scarabs of other mods their chance. |
 | `bosses` | Chance in percent per kill, replacing the server's own chance for that boss. |
 
-A **card or scarab** set to 0, by itself or with its tier, drops from no kill and no container, whatever adds it. One a league
+A **currency, card or scarab** set to 0 (a card or scarab also with its tier; tainted currency, chisels, Astrolabes, Embers and Ichors when
+the whole group is at 0) drops from no kill and no container, whatever adds it, Eldritch altars included. One a league
 mechanic drops on the ground by itself becomes a Scroll of Wisdom (not cards staked in an Inscribed Ultimatum). Stacked Decks and reward windows keep the server's own pick.
 
 Each unique stands alone: one that is rarer or turned off leaves fewer uniques, not more of the others. From monsters an
@@ -52,7 +53,7 @@ and divination card turn-ins are not on the ground and keep their uniques.
 To keep one unique while its tier, its type or All uniques is off (0%), set that unique to a rate of its own: anything but
 100, e.g. 200 (99 for one with a source of its own). It then drops as if the one turned off were as usual, while the rest stay off.
 
-Not changed: anything else, including quality currency strongboxes, Ritual, Legion and other league reward
+Not changed: anything else, including quality currency strongboxes (but for what is set to 0), Ritual, Legion and other league reward
 windows, and Orbs of Dominance from bosses other than the Maven. Orb of Conflict drops only from The Black Star
 and The Infinite Hunger.
 
