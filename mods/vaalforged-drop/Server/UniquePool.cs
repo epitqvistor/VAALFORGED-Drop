@@ -25,10 +25,10 @@ internal sealed class UniquePool
     readonly List<Entry>[] _tiers = [.. Enumerable.Range(0, 6).Select(_ => new List<Entry>())];
     readonly double[] _shares = new double[6];
     readonly Dictionary<uint, string> _names = [];
-    // The uniques that drop only from a source of their own (a boss, a league, a recipe), by name word and by name: the type
-    // and how many of their drops stay.
+    // The uniques that drop only from a source of their own (a boss, a league, a recipe), by name word and by name: the tier
+    // ("Own" or "Own Tier 5"), the type and how many of their drops stay.
     readonly Dictionary<uint, string> _ownNames = [];
-    readonly Dictionary<string, (string Type, double Kept)> _own = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, (string Tier, string Type, double Kept)> _own = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, (string Tier, string Type, double Rate)> _sorts = new(StringComparer.OrdinalIgnoreCase);
     readonly ConcurrentDictionary<(int Level, bool InMap), Table> _tables = [];
 
@@ -74,7 +74,10 @@ internal sealed class UniquePool
             if (_sorts.ContainsKey(unique.Key) || unique.FirstOrDefault(d => items.Find(d.BaseTypeId) is not null) is not { } first) continue;
             if (!rates.Remove(unique.Key, out double rate)) rate = 100;
             string type = TypeOf(first);
-            _own[unique.Key] = (type, UniqueSorts.Kept(choices.Types.GetValueOrDefault(type, 100), rate, all));
+            string? tier = _drops.UniqueTierOf(first.Name) is ['T', >= '0' and <= '5' and var n] ? UniqueSorts.TierOf(unique.Key, n - '0') : null;
+            _own[unique.Key] = (tier is null ? UniqueSorts.OwnSource : $"{UniqueSorts.OwnSource} {tier}", type,
+                UniqueSorts.Kept(tier is null ? 1 : choices.Tiers.GetValueOrDefault(tier), choices.Types.GetValueOrDefault(type, 100), rate, all,
+                    choices.Types.GetValueOrDefault(UniqueSorts.Sources, 100)));
             foreach (var d in unique)
                 if (_catalog.NameWord(d) is uint word) _ownNames[word] = unique.Key;
         }
@@ -120,10 +123,10 @@ internal sealed class UniquePool
     /// <summary>Whether the base can drop as anything but a unique.</summary>
     public static bool DropsPlain(ItemCatalog.BaseType type) => ItemDrops.Droppable(type);
 
-    /// <summary>The tier ("Tier 3", or <see cref="UniqueSorts.OwnSource"/>) and type ("Belts") of a unique; null for no unique.</summary>
+    /// <summary>The tier ("Tier 3", or "Own", or "Own Tier 3": see <see cref="UniqueSorts.OwnSource"/>) and type ("Belts") of a unique; null for no unique.</summary>
     public (string Tier, string Type)? SortOf(string name) =>
         _sorts.TryGetValue(UniqueCatalog.NameKey(name), out var sort) ? (sort.Tier, sort.Type)
-        : _own.TryGetValue(UniqueCatalog.NameKey(name), out var own) ? (UniqueSorts.OwnSource, own.Type) : null;
+        : _own.TryGetValue(UniqueCatalog.NameKey(name), out var own) ? (own.Tier, own.Type) : null;
 
     /// <summary>How often a unique drops against the usual (1), by the settings.</summary>
     public double RateOf(string name) => _sorts.TryGetValue(name, out var sort) ? sort.Rate : 1;

@@ -81,6 +81,48 @@ public class UniqueTests
         Assert.Equal(Chance(plain, "Belts"), editor.TopChances().Types, 6); // the bars measure only shares
     }
 
+    [Theory]
+    [InlineData(0, 100, 100, 0)]    // its tier is off
+    [InlineData(5, 100, 100, 1)]    // rarer, not off: it stays
+    [InlineData(5, 100, 0, 0)]      // all with a source of their own are off
+    [InlineData(5, 100, 50, 0.5)]
+    [InlineData(5, 50, 50, 0.25)]
+    [InlineData(5, 50, 200, 0.5)]
+    [InlineData(0, 50, 0, 0.5)]     // its own rate stands above both
+    public void Kept_ByTierAndSources(double tier, double item, double sources, double kept) =>
+        Assert.Equal(kept, UniqueSorts.Kept(tier, 100, item, 100, sources));
+
+    /// <summary>A tier turned off takes its boss and league uniques along; those without a tier have a row for them all.</summary>
+    [Fact]
+    public void TierAndSources_TurnOffUniquesWithTheirOwnSource_AndTheTabSaysWhat()
+    {
+        var (plain, editor) = (Editor(), Editor());
+        editor.Load([.. editor.Entries, Type(UniqueSorts.Sources), Type("Maps"), new("uniqueItems", "League Belt", "League Belt", 100, 100, "Own Tier 5", "Belts"), Own("Boss Belt", "Belts")]);
+        Assert.Equal([UniqueSorts.All, UniqueSorts.Sources, "Tier chances"], editor.Visible.Take(3).Select(e => e.Label));
+        Assert.Equal(RowKind.Plain, DropEditor.KindOf(Find(editor, UniqueSorts.Sources)));
+        Assert.Equal((100, "as usual"), (Chance(editor, UniqueSorts.Sources), editor.Odds(Find(editor, UniqueSorts.Sources))));
+        foreach (string key in new[] { UniqueSorts.All, "Tier 5", "Belts" }) Assert.Equal(Chance(plain, key), Chance(editor, key));
+        Assert.Equal("T5", UniqueSorts.Short("Own Tier 5"));
+        Assert.Contains(Find(editor, "League Belt"), editor.Gives(Find(editor, "Tier 5")));
+        Assert.Equal(2, editor.Gives(Find(editor, UniqueSorts.Sources)).Count);
+
+        editor.Set(Find(editor, "Tier 5"), 0);
+        Assert.Equal((0, "never", "Tier 5"), (Chance(editor, "League Belt"), editor.Odds(Find(editor, "League Belt")), editor.OffBy(Find(editor, "League Belt"))));
+        Assert.Equal("Tier 5", editor.OffBy(Find(editor, "Ring A")));
+        Assert.Equal(100, Chance(editor, "Boss Belt"));
+        Assert.Null(editor.OffBy(Find(editor, "Boss Belt")));
+        Assert.Null(editor.OffBy(Find(editor, "Mageblood")));
+
+        editor.Set(Find(editor, UniqueSorts.Sources), 0);
+        Assert.Equal((0, UniqueSorts.Sources), (Chance(editor, "Boss Belt"), editor.OffBy(Find(editor, "Boss Belt"))));
+        editor.Set(Find(editor, "Boss Belt"), 99);
+        Assert.Equal((99, null), (Chance(editor, "Boss Belt"), editor.OffBy(Find(editor, "Boss Belt"))));
+        editor.Set(Find(editor, "Boss Belt"), 0);
+        Assert.Null(editor.OffBy(Find(editor, "Boss Belt"))); // off by itself
+        editor.Set(Find(editor, "Belts"), 0);
+        Assert.Equal("Belts", editor.OffBy(Find(editor, "Mageblood")));
+    }
+
     [Fact]
     public void OwnSource_IsThinnedByItsOwnRate_AndTurnedOffByItsTypeOrAll()
     {
@@ -107,7 +149,7 @@ public class UniqueTests
     [InlineData(0, 25, 0, 0.25)]
     [InlineData(100, 200, 100, 1)]
     [InlineData(100, 0, 100, 0)]
-    public void Kept_OfAUniqueWithItsOwnSource(double type, double item, double all, double kept) => Assert.Equal(kept, UniqueSorts.Kept(type, item, all));
+    public void Kept_OfAUniqueWithItsOwnSource(double type, double item, double all, double kept) => Assert.Equal(kept, UniqueSorts.Kept(1, type, item, all, 100));
 
     /// <summary>A unique the settings do not list by default can be set, is kept over an update and is in a preset.</summary>
     [Fact]
@@ -256,7 +298,7 @@ public class UniqueTests
     public void Settings_HaveEveryTierAndTypeOnce_AndRoomToSaveThemAll()
     {
         Assert.Equal(UniqueSorts.TierNames.Keys, UniqueSettings.Keys("uniques"));
-        Assert.Equal(UniqueSorts.Families.SelectMany(f => f.Types).Prepend(UniqueSorts.All).Order(), UniqueSettings.Keys("uniqueTypes").Order());
+        Assert.Equal(UniqueSorts.Families.SelectMany(f => f.Types).Append(UniqueSorts.All).Append(UniqueSorts.Sources).Order(), UniqueSettings.Keys("uniqueTypes").Order());
         Assert.Equal(100, UniqueSettings.Defaults("uniques").Values.Sum(), 2);
         Assert.All(UniqueSettings.Defaults("uniqueItems").Concat(UniqueSettings.Defaults("uniqueTypes")), d => Assert.Equal(100, d.Value));
         Assert.Equal(675, UniqueSettings.Keys("uniqueItems").Length);

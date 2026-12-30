@@ -10,9 +10,18 @@ public static class UniqueSorts
     /// <summary>The rate of every unique at once; it is with the types.</summary>
     public const string All = "All uniques";
 
+    /// <summary>The rate of every unique with a source of its own (<see cref="OwnSource"/>) at once; it is with the types too.</summary>
+    public const string Sources = "Boss/league uniques";
+
     /// <summary>In place of a tier: the unique drops only from a source of its own (a boss, a league, a recipe), which rolls it
-    /// itself. The settings can turn it off or make it rarer there, not more common.</summary>
+    /// itself. The settings can turn it off or make it rarer there, not more common. One the server has in a tier says it too
+    /// ("Own Tier 5"): that tier turned off turns it off.</summary>
     public const string OwnSource = "Own";
+
+    public static bool HasOwnSource(string? tier) => tier?.StartsWith(OwnSource, StringComparison.Ordinal) == true;
+
+    /// <summary>The tier that turns a unique off: "Tier 5" of "Tier 5" and of "Own Tier 5", null for "Own".</summary>
+    public static string? SwitchOf(string? tier) => !HasOwnSource(tier) ? tier : tier!.Length > OwnSource.Length ? tier[(OwnSource.Length + 1)..] : null;
 
     /// <summary>The types of what is no equipment: unique maps, and the rest (fragments, contracts, relics, fishing rods).</summary>
     public const string Maps = "Maps", Other = "Other";
@@ -95,10 +104,15 @@ public static class UniqueSorts
         return tierShare / tierDefault * (type / 100) * (item / 100) * (all / 100);
     }
 
-    /// <summary>How many of the drops of a unique with a source of its own stay (1: all). Only its own rate thins it; its type or
-    /// "All uniques" turned off (0) turns it off too, unless it has a rate of its own. Above 100 is as 100.</summary>
-    public static double Kept(double type, double item, double all) =>
-        item <= 0 || !Own(item) && (type <= 0 || all <= 0) ? 0 : Math.Min(1, item / 100);
+    /// <summary>How many of the drops of a unique with a source of its own stay (1: all). Its own rate and that of all such uniques
+    /// (<paramref name="sources"/>) thin it; above 100 is as 100. Its tier, its type or "All uniques" count only when turned off
+    /// (0). A rate of its own stands above everything turned off.</summary>
+    /// <param name="tier">Its tier's share; anything above 0 for one without a tier.</param>
+    public static double Kept(double tier, double type, double item, double all, double sources)
+    {
+        if (item <= 0 || !Own(item) && (tier <= 0 || type <= 0 || all <= 0 || sources <= 0)) return 0;
+        return Math.Min(1, item / 100) * (sources <= 0 ? 1 : Math.Min(1, sources / 100));
+    }
 
     /// <summary>Whether a unique's rate is its own: set to anything but the usual 100.</summary>
     public static bool Own(double item) => Math.Abs(item - 100) > 1e-9;
